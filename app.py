@@ -62,5 +62,5 @@ if __name__=="__main__":
         ACTIVE=snapshot(os.environ["NSE_PRICE_FILE"],os.environ.get("NSE_SYMBOL"))
     host=os.environ.get("HOST","127.0.0.1")
     port=int(os.environ.get("PORT","8000"))
-    print(f"Evidence Desk: http://{host}:{port}",flush=True)
+    print(f"Strata: http://{host}:{port}",flush=True)
     ThreadingHTTPServer((host,port),App).serve_forever()

@@ -1,8 +1,8 @@
-# Evidence Desk
+# Strata
 
 **A forecast should survive a bad headline.**
 
-Evidence Desk is a PromptWaves research desk for Indian equities. It records a 20-session forecast against the Nifty 50, shows the evidence behind it, and lets reviewers stress-test the paper portfolio without rewriting the original call.
+Strata (originally submitted as Evidence Desk) is a PromptWaves research desk for Indian equities. It records a 20-session forecast against the Nifty 50, shows the evidence behind it, and lets reviewers stress-test the paper portfolio without rewriting the original call.
 
 **Demo status:** The app runs locally. Vercel production is pending account verification; there is no verified public demo link yet.
 
