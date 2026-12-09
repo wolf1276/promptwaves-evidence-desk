@@ -4,7 +4,7 @@
 
 Strata (originally submitted as Evidence Desk) is a PromptWaves research desk for Indian equities. It records a 20-session forecast against the Nifty 50, shows the evidence behind it, and lets reviewers stress-test the paper portfolio without rewriting the original call.
 
-**Demo status:** The app runs locally. Vercel production is pending account verification; there is no verified public demo link yet.
+**Live demo:** [Open Strata](https://strata-promptwaves.vercel.app/) · [Research dashboard](https://strata-promptwaves.vercel.app/desk). The deployed demo shows a dated historical research snapshot, not live quotes or raw price files.
 
 ## 90-second judge walkthrough
 
@@ -72,7 +72,7 @@ Vercel does not fall back to fixture data. An unconfigured or invalid snapshot r
 | [Snapshot validation](release_snapshot.py) and [Vercel API](api/index.py) | Serve an integrity-checked historical snapshot; reject missing or invalid data |
 | [Release audit](audit_release.py) and `test_*.py` | Test forecast timing, risk rules, source matching, and deployment configuration |
 
-The latest pre-deploy audit passed **295 of 300 local checks**. This is not a Hack2Skill score. The remaining gates were a verified public deployment and demo video, organizer-approved data, separate runtime model agents, and verification of previously unseen documents.
+The latest pre-deploy audit passed **295 of 300 local checks**. This is not a Hack2Skill score. That audit predated the live Vercel deployment. Remaining gaps are a verified demo video, organizer-approved data, separate runtime model agents, and verification of previously unseen documents.
 
 ## Limits
 
