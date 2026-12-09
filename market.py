@@ -6,6 +6,7 @@ from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
 from desk import digest, sigmoid, excess_return, portfolio
+from filings import evidence_for
 
 H = 20
 SYMBOLS = ('RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS')
@@ -131,9 +132,11 @@ def forecast(payload):
                      'Same-date labels across securities are correlated. '
                      'Close-to-close price returns exclude fees and dividend cash flows.'}
 
-def snapshot(path):
+def snapshot(path, symbol=None):
     f=forecast(json.loads(Path(path).read_text()))
-    ticker=next(iter(f['symbols']))
+    ticker=symbol or next(iter(f['symbols']))
+    if ticker not in f['symbols']:
+        raise ValueError(f'{ticker}: not in the price panel')
     p=f['symbols'][ticker]
     rate=f['test'][f['selected_model']]
     url=lambda symbol: 'https://finance.yahoo.com/quote/'+symbol.replace('^','%5E')+'/history/'
@@ -143,14 +146,18 @@ def snapshot(path):
     evidence={'PRICE-10':{'published':f['as_of_date'],'excerpt':f'Last 10 completed sessions: stock minus index return {p["relative_10_session_return"]:+.2%}.','url':url(ticker),'benchmark_url':url(f['benchmark'])},
               'PRICE-60':{'published':f['as_of_date'],'excerpt':f'Last 60 completed sessions: stock minus index return {p["relative_60_session_return"]:+.2%}.','url':url(ticker),'benchmark_url':url(f['benchmark'])},
               'TEST-01':{'published':f['test_through_label_date'],'excerpt':f'Held-out directional accuracy {rate["accuracy"]:.2%}, Brier {rate["brier"]:.4f}, across {rate["rows"]} labelled outcomes.'}}
-    claims=[('Bull · recent momentum','PRICE-10'),('Bear · longer view','PRICE-60'),('Skeptic · held-out checks','TEST-01')]
+    filing=evidence_for(ticker,f['as_of_date'])
+    evidence.update(filing)
+    claims=[(v['role'],key) for key,v in filing.items()] if filing else [
+        ('Bull · recent momentum','PRICE-10'),('Bear · longer view','PRICE-60')]
+    claims.append(('Skeptic · held-out checks','TEST-01'))
     result={'version':'0.2.0','data_mode':'provider_daily_close','symbol':ticker,
             'forecast':{'model':f['selected_model'],'target':f'outperform {f["benchmark"]} over 20 sessions',
                         'probability':p['probability'],'as_of_date':f['as_of_date']},
             'portfolio':p['portfolio'],'evaluation':f,'evidence':evidence,
-            'debate':{'mode':'Rule-based perspectives on prices only; not LLM agents.',
+            'debate':{'mode':'Rule-based perspectives on company filings and prices; not LLM agents.' if filing else 'Rule-based perspectives on prices only; not LLM agents.',
                       'arguments':[{'role':role,'claim':evidence[key]['excerpt'],'evidence_id':key} for role,key in claims],
-                      'judge':'Recent returns do not prove future outperformance. Compare the held-out score with the baselines before trusting the forecast.'},
+                      'judge':'Filings explain what the company reported, not whether it will beat the index. They inform the research brief only; no earnings model has been validated.' if filing else 'Recent returns do not prove future outperformance. Compare the held-out score with the baselines before trusting the forecast.'},
             'disclaimer':'Historical daily closes, not streaming quotes or investment advice. Paper simulation only.'}
     return {**result,'snapshot_sha256':digest(result)}
 
@@ -159,8 +166,9 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('action',choices=('fetch','evaluate'))
     cli.add_argument('--file',default='data/nse-prices.json')
+    cli.add_argument('--symbol')
     args=cli.parse_args()
     if args.action=='fetch':
         fetch(args.file)
     else:
-        print(json.dumps(snapshot(args.file), indent=2, allow_nan=False))
+        print(json.dumps(snapshot(args.file,args.symbol), indent=2, allow_nan=False))

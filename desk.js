@@ -14,8 +14,8 @@ async function init(){
  set("data-mode",live?"PROVIDER DAILY CLOSES":"SYNTHETIC DATA");
  if(live){
   const ev=d.evaluation, m=ev.test[ev.selected_model];
-  el("fixture").hidden=el("src").hidden=el("src-label").hidden=true;
-  set("shock-prompt","Paste a claim. This price-only build excludes unverified claims from the frozen forecast.");
+  el("fixture").hidden=true;
+  set("shock-prompt","Paste a claim, or load a cited filing below. Unverified text cannot change the frozen forecast.");
   set("model",ev.provider+" · "+ev.as_of_date+" · Held out: "+pc(m.accuracy)+" accuracy / "+m.brier.toFixed(3)+" Brier");
  } else set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
  set("weight",pc(d.portfolio.company_weight));set("cash",pc(d.portfolio.cash_weight)+" in paper cash");
@@ -24,8 +24,13 @@ async function init(){
   const detail=document.createElement("details"), summary=document.createElement("summary");
   summary.textContent=a.role+" — "+a.claim; const s=d.evidence[a.evidence_id];
   detail.append(summary,para(a.evidence_id+" · "+s.published+" · "+s.excerpt));
-  for(const [label,url] of [["Stock closes",s.url],["Benchmark closes",s.benchmark_url]]){
+  for(const [label,url] of [[s.locator||"Stock closes",s.url],["Benchmark closes",s.benchmark_url]]){
    if(url){const link=document.createElement("a");link.href=url;link.textContent=label;link.target="_blank";link.rel="noopener noreferrer";const line=document.createElement("p");line.append(link);detail.append(line);}
+  }
+  if(s.kind==="issuer_filing"){
+   const button=document.createElement("button");button.type="button";button.textContent="Review cited claim";
+   button.addEventListener("click",()=>{el("src").value=a.evidence_id;el("text").value=s.excerpt;run().catch(err);el("result").scrollIntoView({block:"nearest"});});
+   detail.append(button);
   }
   el("debate").append(detail);
  }
@@ -36,6 +41,7 @@ async function run(){
  body:JSON.stringify({text:el("text").value,source_id:el("src").value})});
  const strong=document.createElement("strong");strong.textContent=d.decision;
  el("result").replaceChildren(strong,para(d.reason),para("Forecast "+pc(d.forecast.probability)+" · paper weight "+pc(d.portfolio.company_weight)+" · frozen snapshot unchanged"));
+ if(d.source) el("result").append(para(d.source.published+" · "+d.source.locator));
  if(d.scenario) el("result").append(para(d.scenario.excerpt),para(d.scenario.assumption+" Estimated portfolio effect under that assumption: "+pc(d.scenario.paper_portfolio_return)+"."));
 }
 const err=e=>set("result",e.message);

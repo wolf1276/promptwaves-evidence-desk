@@ -2,7 +2,7 @@
 
 A PromptWaves vertical slice: freeze one anonymized company forecast, show three evidence-based views and a judge summary, and review a new feed item without letting it silently change the released forecast.
 
-**Status:** the provider-price path uses NSE daily closes from Yahoo Finance. It does not provide streaming quotes, filings/news research, or runtime LLM agents. The synthetic fixture remains available as an offline test/demo mode.
+**Status:** the provider-price path uses NSE daily closes from Yahoo Finance. The research view includes a curated set of dated issuer results for Reliance, TCS and Infosys. It does not provide streaming quotes, a news feed, or runtime LLM agents. The synthetic fixture remains available as an offline test/demo mode.
 
 ## Run with NSE data
 
@@ -14,16 +14,16 @@ Python 3.10+; use an isolated environment. No credentials are needed for the Yah
     .venv/bin/python market.py evaluate
     NSE_PRICE_FILE=data/nse-prices.json .venv/bin/python app.py
 
-Open http://127.0.0.1:8000. The app freezes one fresh provider snapshot per start, displays the holdout metric, and exports all four instrument forecasts and metrics. The stock cards are independent paper allocations against cash, not a combined portfolio. Cached provider files remain local and are not part of this repository. Check [yfinance's usage notice](https://github.com/ranaroussi/yfinance#legal-stuff) and applicable provider terms before reusing or distributing market data.
+Open http://127.0.0.1:8000. The app freezes one fresh provider snapshot per start, displays the holdout metric, and exports all four instrument forecasts and metrics. Select a research view at startup with `NSE_SYMBOL=RELIANCE.NS`, `TCS.NS` or `INFY.NS`. The stock cards are independent paper allocations against cash, not a combined portfolio. Cached provider files remain local and are not part of this repository. Check [yfinance's usage notice](https://github.com/ranaroussi/yfinance#legal-stuff) and applicable provider terms before reusing or distributing market data.
 
 The exercise uses RELIANCE, TCS, INFY and HDFCBANK, benchmarked against the Nifty 50 price index. Labels are determined by the following 20 aligned session closes. Model choice is based on earlier time blocks and Brier score. The newest labelled block is untouched by model selection and its predictions use one frozen fit. Only after scoring is the chosen model refit on all matured labels to make the latest forecast. Accuracy is directional at a 0.50 threshold; the 0.50 probability baseline predicts the positive class under this tie rule. Past results are not evidence of future returns. Historical corrections, survivorship, liquidity, dividends, and costs are limitations. This is not a live trading system.
 
 ## Run the offline fixture
 
-    python3 -m unittest -v
+    python3 -m unittest -v test_desk test_market test_filings
     python3 app.py
 
-Without `NSE_PRICE_FILE`, the app is explicitly labelled synthetic. Replay a synthetic rate shock only in this mode. In provider-price mode, arbitrary text cannot change the forecast, and synthetic shock replay is disabled.
+Without `NSE_PRICE_FILE`, the app is explicitly labelled synthetic. Replay a synthetic rate shock only in this mode. In provider-price mode, synthetic shock replay is disabled. The event review only recognizes exact text and source IDs from the curated issuer records; even matched results are contextual and cannot change the forecast.
 
 ## Synthetic fixture design
 
@@ -34,7 +34,7 @@ Without `NSE_PRICE_FILE`, the app is explicitly labelled synthetic. Replay a syn
 
 ## Remaining work
 
-- Add timestamped filings, news and passage links, with claim-level evidence checks.
+- Expand issuer coverage and add timestamped news. The current evidence cards use a small issuer registry, not a general fact checker.
 - Implement distinct LLM research roles and a judge over vetted structured facts; retain numeric controls in deterministic logic.
 - Verify provenance for real macro events and test a governed rerun. This build rejects all unverified text but does not yet verify new real-world reports.
 - Add market-wide coverage, transaction assumptions, and independent chronological backtesting.
