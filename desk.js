@@ -15,6 +15,7 @@ async function init(){
  if(live){
   const ev=d.evaluation, m=ev.test[ev.selected_model];
   el("fixture").hidden=true;
+  el("rbi").hidden=ev.as_of_date<="2026-12-04";
   set("shock-prompt","Paste a claim, or load a cited filing below. Unverified text cannot change the frozen forecast.");
   set("model",ev.provider+" · "+ev.as_of_date+" · Held out: "+pc(m.accuracy)+" accuracy / "+m.brier.toFixed(3)+" Brier");
  } else set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
@@ -41,10 +42,23 @@ async function run(){
  body:JSON.stringify({text:el("text").value,source_id:el("src").value})});
  const strong=document.createElement("strong");strong.textContent=d.decision;
  el("result").replaceChildren(strong,para(d.reason),para("Forecast "+pc(d.forecast.probability)+" · paper weight "+pc(d.portfolio.company_weight)+" · frozen snapshot unchanged"));
- if(d.source) el("result").append(para(d.source.published+" · "+d.source.locator));
+ if(d.source){
+  const p=para(d.source.published+" · "+d.source.locator+" ");
+  if(d.source.url){const a=document.createElement("a");a.href=d.source.url;a.textContent="Open source";a.rel="noopener noreferrer";a.target="_blank";p.append(a);}
+  el("result").append(p);
+ }
+ if(d.macro_replay){
+  const r=d.macro_replay;
+  el("result").append(para(r.source.text),para("Illustrative stress, not a predicted effect of the rate decision."));
+  for(const s of r.scenarios){
+   el("result").append(para("If the stock moves "+pc(s.assumed_stock_return)+": paper portfolio "+
+    pc(s.current_paper_return)+" · with hypothetical 10% exposure "+pc(s.example_10pct_exposure_return)));
+  }
+ }
  if(d.scenario) el("result").append(para(d.scenario.excerpt),para(d.scenario.assumption+" Estimated portfolio effect under that assumption: "+pc(d.scenario.paper_portfolio_return)+"."));
 }
 const err=e=>set("result",e.message);
 el("shock").addEventListener("submit",e=>{e.preventDefault();run().catch(err);});
 el("fixture").addEventListener("click",async()=>{try{const f=await api("/api/fixture");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
+el("rbi").addEventListener("click",async()=>{try{const f=await api("/api/rbi-replay");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
 init().catch(err);

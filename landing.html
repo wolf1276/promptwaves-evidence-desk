@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence Desk | A forecast should survive a bad headline</title>
+<meta name="description" content="A research prototype for Indian equities. Review the evidence behind a forecast and test a market shock without changing the original call.">
+<link rel="stylesheet" href="/orbit-layout.css">
+<link rel="stylesheet" href="/landing.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+<nav class="nav frame" aria-label="Primary">
+<a class="brand" href="/" aria-label="Evidence Desk home"><span class="brand-mark" aria-hidden="true"></span>Evidence Desk</a>
+<div class="nav-links"><a href="#workflow">How it works</a><a href="#faq">FAQ</a></div>
+<a class="btn btn-primary launch" href="/desk">Open the demo</a>
+</nav>
+</header>
+<main id="main">
+<section class="hero frame" aria-labelledby="hero-title">
+<div class="hero-copy">
+<p class="eyebrow"><i class="sq"></i>PromptWaves · Indian equities</p>
+<h1 id="hero-title">A forecast should<br>survive a <span class="grad">bad headline.</span></h1>
+<p class="hero-sub">See the evidence behind a 20-session forecast. Then replay a market shock without rewriting the original call.</p>
+<div class="hero-actions"><a class="btn btn-primary" href="/desk">Open the research desk</a><a class="btn btn-ghost" href="#workflow">See how it works</a></div>
+</div>
+<div class="evidence-trace" aria-hidden="true">
+<svg viewBox="0 0 720 320" focusable="false">
+<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#657699" stroke-opacity=".22"/></pattern></defs>
+<rect width="720" height="320" fill="url(#grid)"/>
+<path d="M0 265 L90 232 139 238 225 204 290 213 379 169 436 163 508 120 720 120" fill="none" stroke="#8fb0ff" stroke-width="2"/>
+<path d="M508 120 L602 214 666 192 720 228" fill="none" stroke="#8fb0ff" stroke-width="2" stroke-opacity=".65" stroke-dasharray="6 6"/>
+<path d="M508 73V262" stroke="#8fb0ff" stroke-opacity=".55" stroke-dasharray="3 5"/>
+<circle cx="508" cy="120" r="7" fill="#8fb0ff"/>
+</svg><span>Illustration · baseline vs. stress scenario</span>
+</div>
+</section>
+<section class="section frame split" id="workflow" aria-labelledby="workflow-title">
+<div class="split-left"><p class="eyebrow"><i class="sq"></i>The workflow</p><h2 id="workflow-title">From a market claim to a paper decision.</h2><p class="lede">The demo keeps the original call on record, so you can see exactly what a new piece of evidence does and doesn’t change.</p></div>
+<ol class="numbered">
+<li><span class="num">01</span><div><h3>Read the forecast</h3><p>See the estimated probability that a stock beats the Nifty 50 over the next 20 trading sessions. The desk shows the historical test score separately.</p></div></li>
+<li><span class="num">02</span><div><h3>Check the evidence</h3><p>Compare three rule-based perspectives and open the cited issuer filings where available.</p></div></li>
+<li><span class="num">03</span><div><h3>Replay a shock</h3><p>Run a separate paper stress test with a predefined rate decision. An unverified claim cannot change the baseline forecast or paper portfolio.</p></div></li>
+</ol>
+</section>
+<section class="section frame" id="faq" aria-labelledby="faq-title">
+<p class="eyebrow"><i class="sq"></i>Demo boundaries</p><h2 id="faq-title">What the desk shows.</h2>
+<div class="faq-list">
+<details><summary><span class="num">01</span><span>Is this live trading?</span><i aria-hidden="true">+</i></summary><p>No. It’s a paper research demo. The provider-data mode uses historical daily closes; the offline mode uses labelled synthetic data.</p></details>
+<details><summary><span class="num">02</span><span>Can it verify any headline?</span><i aria-hidden="true">+</i></summary><p>No. The prototype recognizes curated records by their source ID and exact text. Unfamiliar or modified claims are marked unverified.</p></details>
+<details><summary><span class="num">03</span><span>What can I export?</span><i aria-hidden="true">+</i></summary><p>The research desk lets you download a JSON snapshot of the forecast, paper allocation and supporting evidence.</p></details>
+</div>
+</section>
+<section class="section frame cta" aria-labelledby="cta-title"><div><p class="eyebrow"><i class="sq"></i>Try the prototype</p><h2 id="cta-title">Put the forecast to the test.</h2></div><div class="hero-actions"><a class="btn btn-primary" href="/desk">Open the research desk</a></div></section>
+</main>
+<footer class="frame landing-foot"><span>Evidence Desk · PromptWaves</span><span>Paper research only. Not investment advice.</span></footer>
+</body>
+</html>

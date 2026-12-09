@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from desk import baseline, review, FIXTURE_SHOCKS
 from filings import review_filing
+from shock_replay import available, replay
 
 ACTIVE = None
 
@@ -18,20 +19,26 @@ class App(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(payload)))
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(payload)
     def do_GET(self):
         if self.path == "/api/export":
             return self.send(200,ACTIVE if ACTIVE is not None else baseline())
+        if self.path == "/api/rbi-replay":
+            options=available(ACTIVE['forecast']['as_of_date']) if ACTIVE else {}
+            key=next(iter(options),None)
+            return self.send(200,{'source_id':key,**options[key]}) if key else self.send(404,{'error':'No dated RBI replay for this snapshot.'})
         if self.path == "/api/fixture":
             if ACTIVE is not None:
                 return self.send(404,{"error":"Synthetic replay is disabled in provider-price mode."})
             return self.send(200,{"source_id":"SIM-MACRO-01",**FIXTURE_SHOCKS["SIM-MACRO-01"]})
-        assets={"/":("index.html","text/html"),"/desk.js":("desk.js","text/javascript"),"/desk.css":("desk.css","text/css")}
+        assets={"/":("landing.html","text/html"),"/desk":("index.html","text/html"),"/index.html":("index.html","text/html"),"/landing.css":("landing.css","text/css"),"/orbit-layout.css":("orbit-layout.css","text/css"),"/desk.js":("desk.js","text/javascript"),"/desk.css":("desk.css","text/css")}
+        for font in ("poppins-300.woff2","poppins-400.woff2","poppins-500.woff2","geist-mono.woff2"):
+            assets["/landing-fonts/"+font]=("landing-fonts/"+font,"font/woff2")
         if self.path in assets:
             path,typ=assets[self.path]
-            return self.send(200,(HERE/path).read_bytes(),typ+"; charset=utf-8")
+            return self.send(200,(HERE/path).read_bytes(),typ if typ.startswith("font/") else typ+"; charset=utf-8")
         self.send(404,{"error":"Not found"})
     def do_POST(self):
         if self.path != "/api/review":
@@ -44,7 +51,7 @@ class App(BaseHTTPRequestHandler):
                 return self.send(413,{"error":"Body too large or empty"})
             item=json.loads(self.rfile.read(n))
             if ACTIVE is not None:
-                return self.send(200,review_filing(ACTIVE,item))
+                return self.send(200,replay(ACTIVE,item) or review_filing(ACTIVE,item))
             return self.send(200,review(item))
         except (ValueError, UnicodeError):
             return self.send(400,{"error":"Provide valid JSON containing non-empty text and an optional source ID."})

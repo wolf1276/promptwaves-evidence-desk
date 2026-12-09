@@ -1,0 +1,13 @@
+{
+  "framework": null,
+  "buildCommand": "node prepare-vercel.mjs",
+  "outputDirectory": "public",
+  "functions": { "api/index.py": { "includeFiles": "{app.py,desk.py,filings.py,shock_replay.py}", "maxDuration": 15 } },
+  "rewrites": [
+    { "source": "/desk", "destination": "/desk.html" },
+    { "source": "/api/export", "destination": "/api/index?__route=export" },
+    { "source": "/api/fixture", "destination": "/api/index?__route=fixture" },
+    { "source": "/api/review", "destination": "/api/index?__route=review" },
+    { "source": "/api/rbi-replay", "destination": "/api/index?__route=rbi-replay" }
+  ]
+}
