@@ -10,13 +10,24 @@ async function api(path,options){
 async function init(){
  const d=await api("/api/export");
  set("prob",pc(d.forecast.probability));set("target",d.symbol+" · "+d.forecast.target);
- set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
+ const live=d.data_mode==="provider_daily_close";
+ set("data-mode",live?"PROVIDER DAILY CLOSES":"SYNTHETIC DATA");
+ if(live){
+  const ev=d.evaluation, m=ev.test[ev.selected_model];
+  el("fixture").hidden=el("src").hidden=el("src-label").hidden=true;
+  set("shock-prompt","Paste a claim. This price-only build excludes unverified claims from the frozen forecast.");
+  set("model",ev.provider+" · "+ev.as_of_date+" · Held out: "+pc(m.accuracy)+" accuracy / "+m.brier.toFixed(3)+" Brier");
+ } else set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
  set("weight",pc(d.portfolio.company_weight));set("cash",pc(d.portfolio.cash_weight)+" in paper cash");
  set("risk",d.portfolio.risk_rule);set("mode",d.debate.mode);
  for(const a of d.debate.arguments){
   const detail=document.createElement("details"), summary=document.createElement("summary");
   summary.textContent=a.role+" — "+a.claim; const s=d.evidence[a.evidence_id];
-  detail.append(summary,para(a.evidence_id+" · session "+s.published+" · "+s.excerpt));el("debate").append(detail);
+  detail.append(summary,para(a.evidence_id+" · "+s.published+" · "+s.excerpt));
+  for(const [label,url] of [["Stock closes",s.url],["Benchmark closes",s.benchmark_url]]){
+   if(url){const link=document.createElement("a");link.href=url;link.textContent=label;link.target="_blank";link.rel="noopener noreferrer";const line=document.createElement("p");line.append(link);detail.append(line);}
+  }
+  el("debate").append(detail);
  }
  set("judge","Judge: "+d.debate.judge);set("disclaimer",d.disclaimer);
 }

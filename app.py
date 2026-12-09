@@ -5,6 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from desk import baseline, review, FIXTURE_SHOCKS
 
+ACTIVE = None
+
 HERE = Path(__file__).resolve().parent
 class App(BaseHTTPRequestHandler):
     def send(self, status, payload, typ="application/json; charset=utf-8"):
@@ -20,8 +22,10 @@ class App(BaseHTTPRequestHandler):
         self.wfile.write(payload)
     def do_GET(self):
         if self.path == "/api/export":
-            return self.send(200,baseline())
+            return self.send(200,ACTIVE if ACTIVE is not None else baseline())
         if self.path == "/api/fixture":
+            if ACTIVE is not None:
+                return self.send(404,{"error":"Synthetic replay is disabled in provider-price mode."})
             return self.send(200,{"source_id":"SIM-MACRO-01",**FIXTURE_SHOCKS["SIM-MACRO-01"]})
         assets={"/":("index.html","text/html"),"/desk.js":("desk.js","text/javascript"),"/desk.css":("desk.css","text/css")}
         if self.path in assets:
@@ -37,11 +41,21 @@ class App(BaseHTTPRequestHandler):
             n=int(self.headers.get("Content-Length","0"))
             if not 0<n<=22000:
                 return self.send(413,{"error":"Body too large or empty"})
-            return self.send(200,review(json.loads(self.rfile.read(n))))
+            item=json.loads(self.rfile.read(n))
+            if ACTIVE is not None:
+                if not isinstance(item,dict) or not isinstance(item.get('text'),str) or not 1<=len(item['text'].strip())<=4000:
+                    raise ValueError("Invalid item")
+                return self.send(200,dict(decision="Unverified",reason="External claims have no verified source in this price-only build.",
+                    forecast=ACTIVE["forecast"],portfolio=ACTIVE["portfolio"],scenario=None,
+                    before_sha256=ACTIVE["snapshot_sha256"],after_sha256=ACTIVE["snapshot_sha256"]))
+            return self.send(200,review(item))
         except (ValueError, UnicodeError):
             return self.send(400,{"error":"Provide valid JSON containing non-empty text and an optional source ID."})
 
 if __name__=="__main__":
+    if os.environ.get("NSE_PRICE_FILE"):
+        from market import snapshot
+        ACTIVE=snapshot(os.environ["NSE_PRICE_FILE"])
     host=os.environ.get("HOST","127.0.0.1")
     port=int(os.environ.get("PORT","8000"))
     print(f"Evidence Desk: http://{host}:{port}",flush=True)
