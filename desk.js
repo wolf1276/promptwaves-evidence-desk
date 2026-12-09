@@ -11,7 +11,7 @@ async function init(){
  const d=await api("/api/export");
  set("prob",pc(d.forecast.probability));set("target",d.symbol+" · "+d.forecast.target);
  const live=d.data_mode==="provider_daily_close";
- set("data-mode",live?"PROVIDER DAILY CLOSES":"SYNTHETIC DATA");
+ set("data-mode",live?"HISTORICAL MARKET SNAPSHOT":"OFFLINE TEST FIXTURE");
  if(live){
   const ev=d.evaluation, m=ev.test[ev.selected_model];
   el("fixture").hidden=true;
@@ -61,4 +61,9 @@ const err=e=>set("result",e.message);
 el("shock").addEventListener("submit",e=>{e.preventDefault();run().catch(err);});
 el("fixture").addEventListener("click",async()=>{try{const f=await api("/api/fixture");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
 el("rbi").addEventListener("click",async()=>{try{const f=await api("/api/rbi-replay");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
-init().catch(err);
+init().catch(e=>{
+ set("data-mode","SNAPSHOT UNAVAILABLE");
+ el("load-error").hidden=false;
+ set("load-error",e.message);
+ document.querySelectorAll('main > section, main > article, main > footer, .desk-nav a[download]').forEach(node=>{node.hidden=true;});
+});

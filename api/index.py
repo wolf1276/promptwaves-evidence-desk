@@ -1,10 +1,18 @@
 """Vercel function adapter for the public, explicitly synthetic demo."""
+import os
 from pathlib import Path
 from sys import path
 from urllib.parse import urlsplit, parse_qs
 
 path.insert(0, str(Path(__file__).resolve().parents[1]))
+import app as evidence_desk
 from app import App
+from release_snapshot import read_snapshot
+
+try:
+    evidence_desk.ACTIVE = read_snapshot(os.environ.get("EVIDENCE_DESK_SNAPSHOT", ""))
+except (TypeError, ValueError, KeyError, AttributeError):
+    evidence_desk.ACTIVE = None
 
 
 class handler(App):
@@ -20,8 +28,12 @@ class handler(App):
 
     def do_GET(self):
         self.path = self._canonical_path()
+        if evidence_desk.ACTIVE is None:
+            return self.send(503, {"error": "Research snapshot not configured. No forecast is displayed."})
         super().do_GET()
 
     def do_POST(self):
         self.path = self._canonical_path()
+        if evidence_desk.ACTIVE is None:
+            return self.send(503, {"error": "Research snapshot not configured. No claim has been evaluated."})
         super().do_POST()

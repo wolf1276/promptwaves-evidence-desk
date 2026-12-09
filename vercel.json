@@ -2,7 +2,7 @@
   "framework": null,
   "buildCommand": "node prepare-vercel.mjs",
   "outputDirectory": "public",
-  "functions": { "api/index.py": { "includeFiles": "{app.py,desk.py,filings.py,shock_replay.py}", "maxDuration": 15 } },
+  "functions": { "api/index.py": { "includeFiles": "{app.py,desk.py,filings.py,shock_replay.py,release_snapshot.py}", "maxDuration": 15 } },
   "rewrites": [
     { "source": "/desk", "destination": "/desk.html" },
     { "source": "/api/export", "destination": "/api/index?__route=export" },
