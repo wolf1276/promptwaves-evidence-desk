@@ -1,0 +1,33 @@
+"use strict";
+const el=id=>document.getElementById(id);
+const pc=x=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:2}).format(x);
+const set=(id,value)=>{el(id).textContent=value;};
+const para=(text)=>{const p=document.createElement("p");p.textContent=text;return p;};
+async function api(path,options){
+ const response=await fetch(path,options); const data=await response.json();
+ if(!response.ok) throw new Error(data.error||"Request failed");return data;
+}
+async function init(){
+ const d=await api("/api/export");
+ set("prob",pc(d.forecast.probability));set("target",d.symbol+" · "+d.forecast.target);
+ set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
+ set("weight",pc(d.portfolio.company_weight));set("cash",pc(d.portfolio.cash_weight)+" in paper cash");
+ set("risk",d.portfolio.risk_rule);set("mode",d.debate.mode);
+ for(const a of d.debate.arguments){
+  const detail=document.createElement("details"), summary=document.createElement("summary");
+  summary.textContent=a.role+" — "+a.claim; const s=d.evidence[a.evidence_id];
+  detail.append(summary,para(a.evidence_id+" · session "+s.published+" · "+s.excerpt));el("debate").append(detail);
+ }
+ set("judge","Judge: "+d.debate.judge);set("disclaimer",d.disclaimer);
+}
+async function run(){
+ const d=await api("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},
+ body:JSON.stringify({text:el("text").value,source_id:el("src").value})});
+ const strong=document.createElement("strong");strong.textContent=d.decision;
+ el("result").replaceChildren(strong,para(d.reason),para("Forecast "+pc(d.forecast.probability)+" · paper weight "+pc(d.portfolio.company_weight)+" · frozen snapshot unchanged"));
+ if(d.scenario) el("result").append(para(d.scenario.excerpt),para(d.scenario.assumption+" Estimated portfolio effect under that assumption: "+pc(d.scenario.paper_portfolio_return)+"."));
+}
+const err=e=>set("result",e.message);
+el("shock").addEventListener("submit",e=>{e.preventDefault();run().catch(err);});
+el("fixture").addEventListener("click",async()=>{try{const f=await api("/api/fixture");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
+init().catch(err);
