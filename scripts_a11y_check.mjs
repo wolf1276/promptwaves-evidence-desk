@@ -22,6 +22,13 @@ try {
   const button = name => page.getByRole("button", { name, exact: true });
   const nav = name => page.getByRole("link", { name, exact: true }).first().click();
   const capture = name => page.screenshot({ path: screenshots + "/" + name + ".png", fullPage: true });
+  const expectLogo = async () => {
+    assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"), "/strata-logo.png");
+    assert.ok(await page.locator(".brand-mark").first().evaluate(async img => {
+      await img.decode();
+      return img.naturalWidth > 0 && img.getAttribute("src") === "/strata-logo.png";
+    }));
+  };
   const review = async (text, decision, reference = "") => {
     await page.getByLabel("Headline or passage").fill(text);
     await page.getByLabel(/Source ID or approved URL/).fill(reference);
@@ -39,7 +46,9 @@ try {
     if (process.env.STRATA_EXPECT_LIVE) {
       assert.equal(quote.symbol_quote?.symbol, symbol);
       assert.match(quote.symbol_quote.quote_timestamp_ist, /\+05:30$/);
+      assert.match(await status.innerText(), /^(Cached · )?(Provider quote|Delayed|Market closed)$/);
     }
+    assert.match(await page.locator(".chart-summary").innerText(), new RegExp(symbol.replace(".", "\\.") + " ended at .*Nifty 50 ended at"));
   };
   const frozen = async () => {
     assert.match(await result.innerText(), /Forecast · 50% → 50%.*Paper exposure · 0% → 0%.*Frozen baseline unchanged/s);
@@ -48,8 +57,10 @@ try {
 
   await page.goto(base);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  await expectLogo();
   await capture("landing-desktop");
   await nav("Open the research desk");
+  await expectLogo();
   await freshMarket("INFY.NS");
   const quoteSource = button("Open quote source");
   await quoteSource.click();
@@ -58,12 +69,16 @@ try {
   await page.keyboard.press("Escape");
 
   const ticker = page.getByRole("combobox", { name: "NSE ticker" });
-  await ticker.fill("TCS");
-  await ticker.press("Tab");
-  await wait("No validated forecast for this ticker.");
-  assert.equal(await page.getByText("Probability of outperforming Nifty 50").count(), 0);
-  await freshMarket("TCS.NS");
-  await page.goBack();
+  for (const name of ["TCS", "RELIANCE", "HDFCBANK", "INFY"]) {
+    await ticker.fill(name);
+    await ticker.press("Tab");
+    await page.waitForURL(url => (url.searchParams.get("symbol") || "INFY.NS") === name + ".NS");
+    if (name !== "INFY") {
+      await wait("No validated forecast for this ticker.");
+      assert.equal(await page.getByText("Probability of outperforming Nifty 50").count(), 0);
+      await freshMarket(name + ".NS");
+    }
+  }
   await freshMarket("INFY.NS");
   await capture("research-desktop");
   const canvas = page.locator("canvas");
@@ -98,6 +113,10 @@ try {
   assert.equal(baseline.evidence[permit.id], undefined);
   await review(permit.passage, "Verified");
   await result.getByText("New source admitted to this review.").waitFor();
+  await button("Open matched source").click();
+  assert.equal(await dialog.locator("blockquote").innerText(), permit.passage);
+  assert.equal(await dialog.getByRole("link", { name: /Open original source/ }).getAttribute("href"), permit.url);
+  await page.keyboard.press("Escape");
   await result.getByText("Bull, Bear and Risk interpretations").click();
   await result.getByText("The PERM suspension adds U.S. hiring uncertainty.", { exact: false }).waitFor();
   await result.getByText("Rechecked paper exposure 0%.", { exact: false }).waitFor();
@@ -129,6 +148,21 @@ try {
   assert.equal(artifact.evidence_reviews.excluded.after_sha256, baseline.snapshot_sha256);
   assert.equal(artifact.evidence_reviews.excluded.after_exposure, 0);
   assert.ok(artifact.exported_at && artifact.source_records[permit.id].passage);
+  const percent = value => new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 2 }).format(value === 0 ? 0 : value);
+  const { forecast, portfolio, evaluation } = artifact.baseline;
+  for (const line of [
+    percent(portfolio.cash_weight) + " paper cash",
+    percent(portfolio.company_weight) + " equity exposure",
+    "Position cap · " + percent(portfolio.position_cap),
+    "Sector cap · " + percent(portfolio.sector_cap),
+    portfolio.risk_rule,
+    "Strategy Sharpe and strategy drawdown have not been measured.",
+    percent(forecast.probability) + " probability of outperforming Nifty 50 over " + evaluation.horizon_sessions + " trading sessions.",
+    [forecast.as_of_date, forecast.model, evaluation.provider].join(" · "),
+    artifact.evidence_reviews.accepted.reason,
+    artifact.evidence_reviews.excluded.reason,
+    ...artifact.scenario.scenarios.map(row => `Assumed stock move ${percent(row.assumed_stock_return)} · Paper impact ${percent(row.current_paper_return)} at frozen exposure · ${percent(row.example_10pct_exposure_return)} at hypothetical 10% exposure.`),
+  ]) await page.getByText(line, { exact: true }).waitFor();
   await capture("portfolio-desktop");
 
   await page.goto(base + "/desk?view=judge");
@@ -192,6 +226,14 @@ try {
   const box = await dialog.boundingBox();
   assert.ok(box.y > 0 && Math.abs(box.y + box.height - 844) < 3);
   await page.screenshot({ path: screenshots + "/evidence-mobile.png" });
+  await page.keyboard.press("Escape");
+  await nav("Judge Mode");
+  await button("Try a cited filing").click();
+  await result.getByText("Verified", { exact: true }).waitFor();
+  await frozen();
+  await nav("Portfolio");
+  await wait("No open paper positions.");
+  await wait("Latest admitted review");
   assert.deepEqual(errors, []);
   console.log("PASS: market quotes and aligned closes, no-forecast ticker, keyboard citations, new issuer rerun, unsupported and injected claims, contradiction, immutable baseline and exposure, paper stress and export, failure states, and four mobile layouts.");
 } finally {

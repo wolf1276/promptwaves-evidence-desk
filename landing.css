@@ -1,6 +1,7 @@
 :root{--accent:#4d7cfe;--accent-2:#8fb0ff;--accent-3:#c6d6ff}
 .nav .launch{margin-left:16px}
-.brand-mark{width:18px;height:18px;display:inline-block;background:#8fb0ff;clip-path:polygon(0 0,100% 0,100% 25%,28% 25%,28% 38%,80% 38%,80% 63%,28% 63%,28% 75%,100% 75%,100% 100%,0 100%)}
+.brand-mark{border-radius:4px;vertical-align:middle}
+.landing-foot .brand-mark{margin-right:8px}
 .hero .eyebrow{margin-bottom:24px}
 .hero h1{max-width:1050px}
 .hero-sub{font-size:17px;max-width:440px}

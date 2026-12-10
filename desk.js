@@ -334,11 +334,11 @@ function research() {
 function loadScenarios(target, data) {
   const scenario = data?.macro_replay;
   if (!scenario) { target.append(node("p", "Cited stress replay unavailable.")); return; }
-  const stress = scenario.scenarios.find(row => row.assumed_stock_return === -.05);
   target.append(node("p", scenario.source.text), sourceButton(scenario.source_id, scenario.source, "Open policy source"),
-    node("p", `Scenario assumption · ${pct(stress.assumed_stock_return)} isolated stock move.`),
-    node("p", `Paper impact · ${pct(stress.current_paper_return)} at frozen exposure · ${pct(stress.example_10pct_exposure_return)} at hypothetical 10% exposure.`),
-    node("p", "Illustrative stress only. The stock move is an assumption independent of the policy rate change.", "meta"));
+    node("p", "Illustrative stress only. Each stock move is an assumption independent of the policy rate change.", "meta"));
+  for (const stress of scenario.scenarios) {
+    target.append(node("p", `Assumed stock move ${pct(stress.assumed_stock_return)} · Paper impact ${pct(stress.current_paper_return)} at frozen exposure · ${pct(stress.example_10pct_exposure_return)} at hypothetical 10% exposure.`));
+  }
 }
 function drawReview(data) {
   const result = el("result");
@@ -433,30 +433,43 @@ async function portfolio() {
   const current = active();
   if (!current) { el("main").append(node("p", snapshotError || "No validated forecast or portfolio for this ticker.")); return; }
   const p = current.portfolio;
+  const forecast = current.forecast;
   const exportButton = node("button", "Download forecast + portfolio JSON", "primary");
   exportButton.onclick = exportJSON;
   header.append(exportButton);
   const grid = node("div", null, "grid");
   const allocation = panel("Cash and positions");
   allocation.append(node("p", pct(p.cash_weight) + " paper cash", "big"),
-    node("p", pct(p.company_weight) + " equity exposure"), node("p", baseline().uncertainty_note));
+    node("p", pct(p.company_weight) + " equity exposure"));
   if (p.company_weight) {
     const row = node("p", `${symbol} · ${pct(p.company_weight)} paper weight`);
     allocation.append(row);
   } else allocation.append(node("p", "No open paper positions."));
+  allocation.append(node("h3", "Frozen forecast"),
+    node("p", `${pct(forecast.probability)} probability of outperforming Nifty 50 over ${current.evaluation.horizon_sessions} trading sessions.`),
+    node("p", `${forecast.as_of_date} · ${forecast.model} · ${current.evaluation.provider}`, "meta"),
+    node("p", forecast.uncertainty_note));
   const risk = panel("Risk limits");
   risk.append(node("p", `Position cap · ${pct(p.position_cap)}`), node("p", `Sector cap · ${pct(p.sector_cap)}`),
     node("p", `Underlying 60-session drawdown · ${pct(p.underlying_60_session_drawdown)}`), node("p", p.risk_rule),
     node("p", "Strategy Sharpe and strategy drawdown have not been measured.", "meta"),
     sourceButton("Frozen paper portfolio", {
-      symbol, published: baseline().as_of_date, publisher: "Strata research", locator: "portfolio",
+      symbol, published: forecast.as_of_date, publisher: "Strata research", locator: "portfolio",
       url: "/api/export",
       row: `${symbol} | Weight ${p.company_weight} | Cash ${p.cash_weight} | Position cap ${p.position_cap} | Sector cap ${p.sector_cap} | Underlying drawdown ${p.underlying_60_session_drawdown}`,
     }, "Open allocation and risk source"));
   grid.append(allocation, risk);
   const stress = panel("RBI policy replay · hypothetical stress");
-  stress.id = "stress";
-  el("main").append(grid, stress);
+  const reviews = panel("Evidence reviews in this tab");
+  for (const [kind, label] of [["accepted", "Latest admitted review"], ["excluded", "Latest excluded review"]]) {
+    const review = decisions[kind];
+    if (!review) continue;
+    reviews.append(node("h3", label), node("p", review.decision, "tag"), node("p", review.reason));
+    if (review.source) reviews.append(sourceButton(review.source.id, review.source));
+  }
+  if (!reviews.querySelector("h3")) reviews.append(node("p", "Review a claim in Judge Mode to see its decision here."));
+  grid.append(reviews, stress);
+  el("main").append(grid);
   if (replay) {
     exportButton.disabled = true;
     const progress = node("p", "Loading stress replay…");

@@ -3,7 +3,7 @@ await mkdir('public/landing-fonts', {recursive:true});
 const staticAssets = [
   ['landing.html', 'index.html'],
   ['index.html', 'desk.html'],
-  ...['landing.css', 'orbit-layout.css', 'desk.css', 'desk-api.js', 'desk-model.js', 'desk.js'].map(x => [x, x]),
+  ...['landing.css', 'orbit-layout.css', 'desk.css', 'desk-api.js', 'desk-model.js', 'desk.js', 'strata-logo.png'].map(x => [x, x]),
 ];
 for (const [from, to] of staticAssets) {
   await copyFile(from, 'public/' + to);

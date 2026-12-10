@@ -22,7 +22,7 @@ class App(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(payload)))
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(payload)
     def do_GET(self):
@@ -57,12 +57,13 @@ class App(BaseHTTPRequestHandler):
             "/desk-model.js": ("desk-model.js", "text/javascript"),
             "/desk.js": ("desk.js", "text/javascript"),
             "/desk.css": ("desk.css", "text/css"),
+            "/strata-logo.png": ("strata-logo.png", "image/png"),
         }
         for font in ("poppins-300.woff2","poppins-400.woff2","poppins-500.woff2","geist-mono.woff2"):
             assets["/landing-fonts/"+font]=("landing-fonts/"+font,"font/woff2")
         if parsed.path in assets:
             path,typ=assets[parsed.path]
-            return self.send(200,(HERE/path).read_bytes(),typ if typ.startswith("font/") else typ+"; charset=utf-8")
+            return self.send(200,(HERE/path).read_bytes(),typ+"; charset=utf-8" if typ.startswith("text/") else typ)
         self.send(404,{"error":"Not found"})
     def do_POST(self):
         if self.path != "/api/review":

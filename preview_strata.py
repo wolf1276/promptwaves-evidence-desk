@@ -17,7 +17,8 @@ class Preview(handler):
             return super().do_GET()
         if path in ("/", "/desk"):
             path = "/index.html" if path == "/" else "/desk.html"
-        types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2"}
+        types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript",
+                 ".png": "image/png", ".woff2": "font/woff2"}
         file = Path("public").resolve() / path.lstrip("/")
         if not file.resolve().is_relative_to(Path("public").resolve()) or file.suffix not in types or not file.is_file():
             return self.send(404, {"error": "Not found"})

@@ -68,7 +68,6 @@ h1,h2,h3,h4,p{margin:0}
 .site-header{position:sticky;top:0;z-index:50;background:#07080acc;backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .nav{height:60px;display:flex;align-items:center;gap:24px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:500;font-size:17px;letter-spacing:.06em}
-.brand img{filter:grayscale(1) brightness(4);object-fit:contain}
 .nav-links{margin-left:auto;display:flex;align-items:center;gap:28px;font-size:13px;color:#c9ced8}
 .nav-links a:not(.btn):hover{color:#fff}
 .nav-cta{min-height:36px;margin-left:8px}
