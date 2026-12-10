@@ -75,7 +75,7 @@
 
     return {
       isHistorical,
-      dataModeLabel: isHistorical ? "HISTORICAL MARKET SNAPSHOT" : "OFFLINE TEST FIXTURE",
+      dataModeLabel: isHistorical ? "HISTORICAL SNAPSHOT (NOT LIVE)" : "OFFLINE TEST FIXTURE",
       question,
       probabilityText: formatPercent(snapshot.forecast.probability),
       targetText: `${snapshot.symbol} · ${snapshot.forecast.target}`,

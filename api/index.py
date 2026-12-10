@@ -9,6 +9,9 @@ import app as evidence_desk
 from app import App
 from release_snapshot import read_snapshot
 
+if os.environ.get("VERCEL_ENV") == "production":
+    os.environ.setdefault("NSE_LIVE_DEMO", "1")
+
 try:
     evidence_desk.ACTIVE = read_snapshot(os.environ.get("EVIDENCE_DESK_SNAPSHOT", ""))
 except (TypeError, ValueError, KeyError, AttributeError):

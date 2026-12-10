@@ -1,0 +1,330 @@
+{
+  "outer_date_range": [
+    "2019-07-12",
+    "2025-06-12"
+  ],
+  "labeled_rows": 3698,
+  "unique_forecast_dates": 74,
+  "non_overlapping_forecast_dates": 74,
+  "strongest_simple_baseline": "current_strata_market_1d",
+  "overall_metrics": {
+    "current_strata_coin_flip": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.496464,
+      "balanced_accuracy": 0.5,
+      "brier": 0.25,
+      "observed_pos_rate": 0.496464
+    },
+    "current_strata_market_1d": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.503536,
+      "balanced_accuracy": 0.500008,
+      "brier": 0.250211,
+      "observed_pos_rate": 0.496464
+    },
+    "rolling_majority": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.503536,
+      "balanced_accuracy": 0.5,
+      "brier": 0.25023,
+      "observed_pos_rate": 0.496464
+    },
+    "rel_mom_20": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.503536,
+      "balanced_accuracy": 0.500034,
+      "brier": 0.250054,
+      "observed_pos_rate": 0.496464
+    },
+    "rel_mom_60": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.503536,
+      "balanced_accuracy": 0.5,
+      "brier": 0.250101,
+      "observed_pos_rate": 0.496464
+    },
+    "selected_candidate": {
+      "rows": 3698,
+      "unique_dates": 74,
+      "accuracy": 0.500827,
+      "balanced_accuracy": 0.498194,
+      "brier": 0.250411,
+      "observed_pos_rate": 0.496464
+    }
+  },
+  "paired_bootstrap_vs_strongest_simple_b1": {
+    "block_size_dates": 1,
+    "n_dates": 74,
+    "delta_accuracy": {
+      "point": -0.002708,
+      "ci95_low": -0.015699,
+      "ci95_high": 0.009459
+    },
+    "delta_balanced_accuracy": {
+      "point": -0.001814,
+      "ci95_low": -0.013956,
+      "ci95_high": 0.009668
+    },
+    "delta_brier": {
+      "point": 0.0002,
+      "ci95_low": -0.000708,
+      "ci95_high": 0.001092
+    }
+  },
+  "paired_bootstrap_vs_strongest_simple_b3": {
+    "block_size_dates": 3,
+    "n_dates": 74,
+    "delta_accuracy": {
+      "point": -0.002708,
+      "ci95_low": -0.017303,
+      "ci95_high": 0.007568
+    },
+    "delta_balanced_accuracy": {
+      "point": -0.001814,
+      "ci95_low": -0.014601,
+      "ci95_high": 0.006894
+    },
+    "delta_brier": {
+      "point": 0.0002,
+      "ci95_low": -0.000315,
+      "ci95_high": 0.000865
+    }
+  },
+  "paired_bootstrap_vs_coin_flip_b1": {
+    "block_size_dates": 1,
+    "n_dates": 74,
+    "delta_accuracy": {
+      "point": 0.004363,
+      "ci95_low": -0.029432,
+      "ci95_high": 0.038428
+    },
+    "delta_balanced_accuracy": {
+      "point": -0.001806,
+      "ci95_low": -0.013911,
+      "ci95_high": 0.009592
+    },
+    "delta_brier": {
+      "point": 0.000411,
+      "ci95_low": -0.000963,
+      "ci95_high": 0.001757
+    }
+  },
+  "per_period": [
+    {
+      "period": "2019-H2",
+      "start": "2019-07-01",
+      "end": "2019-12-31",
+      "labeled_rows": 300,
+      "unique_forecast_dates": 6,
+      "non_overlapping_forecast_dates": 6,
+      "candidate_accuracy": 0.523333,
+      "strongest_simple_accuracy": 0.513333,
+      "coin_flip_accuracy": 0.483333,
+      "delta_accuracy_vs_strongest_simple": 0.01,
+      "candidate_brier": 0.248811,
+      "strongest_simple_brier": 0.24924,
+      "candidate_bal_acc": 0.511123
+    },
+    {
+      "period": "2020",
+      "start": "2020-01-01",
+      "end": "2020-12-31",
+      "labeled_rows": 650,
+      "unique_forecast_dates": 13,
+      "non_overlapping_forecast_dates": 13,
+      "candidate_accuracy": 0.52,
+      "strongest_simple_accuracy": 0.543077,
+      "coin_flip_accuracy": 0.458462,
+      "delta_accuracy_vs_strongest_simple": -0.023077,
+      "candidate_brier": 0.248482,
+      "strongest_simple_brier": 0.248885,
+      "candidate_bal_acc": 0.486034
+    },
+    {
+      "period": "2021",
+      "start": "2021-01-01",
+      "end": "2021-12-31",
+      "labeled_rows": 600,
+      "unique_forecast_dates": 12,
+      "non_overlapping_forecast_dates": 12,
+      "candidate_accuracy": 0.506667,
+      "strongest_simple_accuracy": 0.505,
+      "coin_flip_accuracy": 0.495,
+      "delta_accuracy_vs_strongest_simple": 0.001667,
+      "candidate_brier": 0.2507,
+      "strongest_simple_brier": 0.2502,
+      "candidate_bal_acc": 0.501917
+    },
+    {
+      "period": "2022",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "labeled_rows": 600,
+      "unique_forecast_dates": 12,
+      "non_overlapping_forecast_dates": 12,
+      "candidate_accuracy": 0.498333,
+      "strongest_simple_accuracy": 0.491667,
+      "coin_flip_accuracy": 0.508333,
+      "delta_accuracy_vs_strongest_simple": 0.006666,
+      "candidate_brier": 0.250597,
+      "strongest_simple_brier": 0.250903,
+      "candidate_bal_acc": 0.505335
+    },
+    {
+      "period": "2023",
+      "start": "2023-01-01",
+      "end": "2023-12-31",
+      "labeled_rows": 648,
+      "unique_forecast_dates": 13,
+      "non_overlapping_forecast_dates": 13,
+      "candidate_accuracy": 0.469325,
+      "strongest_simple_accuracy": 0.458587,
+      "coin_flip_accuracy": 0.541413,
+      "delta_accuracy_vs_strongest_simple": 0.010738,
+      "candidate_brier": 0.252262,
+      "strongest_simple_brier": 0.251583,
+      "candidate_bal_acc": 0.503229
+    },
+    {
+      "period": "2024-2025H1",
+      "start": "2024-01-01",
+      "end": "2025-06-30",
+      "labeled_rows": 900,
+      "unique_forecast_dates": 18,
+      "non_overlapping_forecast_dates": 18,
+      "candidate_accuracy": 0.5,
+      "strongest_simple_accuracy": 0.511111,
+      "coin_flip_accuracy": 0.488889,
+      "delta_accuracy_vs_strongest_simple": -0.011111,
+      "candidate_brier": 0.250685,
+      "strongest_simple_brier": 0.250047,
+      "candidate_bal_acc": 0.495059
+    }
+  ],
+  "leave_best_period_out": {
+    "excluded_period": "2023",
+    "remaining_delta_accuracy": -0.005574
+  },
+  "selective_abstention_separate": [
+    {
+      "tau": 0.02,
+      "coverage": 0.557599,
+      "active_rows": 2062,
+      "active_dates": 74,
+      "selective_accuracy": 0.505637,
+      "selective_balanced_accuracy": 0.506014,
+      "selective_brier": 0.250756
+    },
+    {
+      "tau": 0.04,
+      "coverage": 0.202542,
+      "active_rows": 749,
+      "active_dates": 69,
+      "selective_accuracy": 0.497932,
+      "selective_balanced_accuracy": 0.497617,
+      "selective_brier": 0.253148
+    },
+    {
+      "tau": 0.06,
+      "coverage": 0.048405,
+      "active_rows": 179,
+      "active_dates": 46,
+      "selective_accuracy": 0.569759,
+      "selective_balanced_accuracy": 0.5,
+      "selective_brier": 0.244723
+    }
+  ],
+  "weekly_overlapping_robustness": {
+    "labeled_rows": 14793,
+    "unique_forecast_dates": 296,
+    "non_overlapping_forecast_dates_approx": 74,
+    "metrics": {
+      "selected_candidate": {
+        "rows": 14793,
+        "unique_dates": 296,
+        "accuracy": 0.505658,
+        "balanced_accuracy": 0.500072,
+        "brier": 0.250246,
+        "observed_pos_rate": 0.492449
+      },
+      "current_strata_market_1d": {
+        "rows": 14793,
+        "unique_dates": 296,
+        "accuracy": 0.508092,
+        "balanced_accuracy": 0.500569,
+        "brier": 0.24999,
+        "observed_pos_rate": 0.492449
+      },
+      "current_strata_coin_flip": {
+        "rows": 14793,
+        "unique_dates": 296,
+        "accuracy": 0.492449,
+        "balanced_accuracy": 0.5,
+        "brier": 0.25,
+        "observed_pos_rate": 0.492449
+      }
+    },
+    "block_bootstrap_b4_weekly": {
+      "block_size_dates": 4,
+      "n_dates": 296,
+      "delta_accuracy": {
+        "point": -0.002434,
+        "ci95_low": -0.014054,
+        "ci95_high": 0.007224
+      },
+      "delta_balanced_accuracy": {
+        "point": -0.000497,
+        "ci95_low": -0.01084,
+        "ci95_high": 0.008451
+      },
+      "delta_brier": {
+        "point": 0.000256,
+        "ci95_low": -0.000376,
+        "ci95_high": 0.000962
+      }
+    }
+  },
+  "gate_checks": {
+    "gate_1_practical_target_3pp": false,
+    "gate_2_ci95_excludes_zero": false,
+    "gate_3_multi_period_stability": false,
+    "gate_4_no_bal_acc_or_brier_regression": false
+  },
+  "verdict": "KEEP",
+  "runtime_seconds": 1498.1,
+  "feature_audit_exclusions": {
+    "excluded_discontinuity_in_horizon": 60,
+    "excluded_missing_origin_or_fwd_price": 409,
+    "excluded_missing_lookback_history": 820
+  },
+  "selected_training_setup": {
+    "window_years": 8,
+    "train_universe": "nifty50",
+    "rule": "Smallest setup (fewest trailing years, preferring Nifty 50 over Nifty 100 on ties) within +0.0005 Brier AND -0.50 pp accuracy of best inner-validation setup on identical Nifty 50 validation dates."
+  },
+  "selected_candidate": {
+    "model_family": "logreg_l2",
+    "feature_set": "G1..G5_plus_rank",
+    "feature_groups": [
+      "G1_mom",
+      "G2_rev",
+      "G3_vol",
+      "G4_liq",
+      "G5_rank"
+    ],
+    "params": {
+      "C": 0.5
+    },
+    "rows": 2617,
+    "unique_dates": 52,
+    "accuracy": 0.542044,
+    "balanced_accuracy": 0.531485,
+    "brier": 0.248452,
+    "observed_pos_rate": 0.479872
+  }
+}

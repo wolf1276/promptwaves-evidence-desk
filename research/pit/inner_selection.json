@@ -1,0 +1,268 @@
+{
+  "inner_val_date_range": [
+    "2015-03-17",
+    "2019-05-16"
+  ],
+  "inner_val_non_overlapping_dates": 52,
+  "inner_val_rows": 2617,
+  "baselines": {
+    "current_strata_coin_flip": {
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.479872,
+      "balanced_accuracy": 0.5,
+      "brier": 0.25,
+      "observed_pos_rate": 0.479872
+    },
+    "current_strata_market_1d": {
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.519766,
+      "balanced_accuracy": 0.499898,
+      "brier": 0.249363,
+      "observed_pos_rate": 0.479872
+    },
+    "rolling_majority": {
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.520128,
+      "balanced_accuracy": 0.5,
+      "brier": 0.249657,
+      "observed_pos_rate": 0.479872
+    },
+    "rel_mom_20": {
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.521282,
+      "balanced_accuracy": 0.501509,
+      "brier": 0.249401,
+      "observed_pos_rate": 0.479872
+    },
+    "rel_mom_60": {
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.518552,
+      "balanced_accuracy": 0.499432,
+      "brier": 0.24957,
+      "observed_pos_rate": 0.479872
+    }
+  },
+  "candidates_tested": 44,
+  "top_10_candidates": [
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G5_plus_rank",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.02
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.540513,
+      "balanced_accuracy": 0.529953,
+      "brier": 0.248438,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G5_plus_rank",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.005
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.538974,
+      "balanced_accuracy": 0.528228,
+      "brier": 0.248444,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G5_plus_rank",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.1
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.540905,
+      "balanced_accuracy": 0.53036,
+      "brier": 0.24845,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G5_plus_rank",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.5
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.542044,
+      "balanced_accuracy": 0.531485,
+      "brier": 0.248452,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G6_all_plus_sec",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank",
+        "G6_sec"
+      ],
+      "params": {
+        "C": 0.005
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.526667,
+      "balanced_accuracy": 0.516301,
+      "brier": 0.248574,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G2+G3+G5_rev_vol_rank",
+      "feature_groups": [
+        "G2_rev",
+        "G3_vol",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.005
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.532919,
+      "balanced_accuracy": 0.521,
+      "brier": 0.248614,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G2+G3+G5_rev_vol_rank",
+      "feature_groups": [
+        "G2_rev",
+        "G3_vol",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.5
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.532911,
+      "balanced_accuracy": 0.521208,
+      "brier": 0.248615,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G1..G6_all_plus_sec",
+      "feature_groups": [
+        "G1_mom",
+        "G2_rev",
+        "G3_vol",
+        "G4_liq",
+        "G5_rank",
+        "G6_sec"
+      ],
+      "params": {
+        "C": 0.02
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.525136,
+      "balanced_accuracy": 0.515107,
+      "brier": 0.248621,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G2+G3+G5_rev_vol_rank",
+      "feature_groups": [
+        "G2_rev",
+        "G3_vol",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.02
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.531757,
+      "balanced_accuracy": 0.520068,
+      "brier": 0.248635,
+      "observed_pos_rate": 0.479872
+    },
+    {
+      "model_family": "logreg_l2",
+      "feature_set": "G2+G3+G5_rev_vol_rank",
+      "feature_groups": [
+        "G2_rev",
+        "G3_vol",
+        "G5_rank"
+      ],
+      "params": {
+        "C": 0.1
+      },
+      "rows": 2617,
+      "unique_dates": 52,
+      "accuracy": 0.532142,
+      "balanced_accuracy": 0.520438,
+      "brier": 0.248636,
+      "observed_pos_rate": 0.479872
+    }
+  ],
+  "selected_candidate": {
+    "model_family": "logreg_l2",
+    "feature_set": "G1..G5_plus_rank",
+    "feature_groups": [
+      "G1_mom",
+      "G2_rev",
+      "G3_vol",
+      "G4_liq",
+      "G5_rank"
+    ],
+    "params": {
+      "C": 0.5
+    },
+    "rows": 2617,
+    "unique_dates": 52,
+    "accuracy": 0.542044,
+    "balanced_accuracy": 0.531485,
+    "brier": 0.248452,
+    "observed_pos_rate": 0.479872
+  },
+  "selection_note": "Selected highest inner-val accuracy meeting Brier and balanced-accuracy constraints."
+}

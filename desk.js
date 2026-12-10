@@ -187,7 +187,8 @@ function renderMarket() {
   if (el("quote")) {
     text("quote", usableQuote ? `₹${quote.last_price.toFixed(2)}` : history ? `₹${history[1].toFixed(2)}` : "—");
     text("quote-reason", usableQuote ? (market.delay_status || "Provider observation") :
-      history ? "Historical daily close" : "Quote unavailable · " + (market?.reason || "No observation"));
+      history ? "Historical daily close" + (market?.reason === "Quote provider unavailable." ? " · Live quote unavailable" : "") :
+        "Quote unavailable · " + (market?.reason || "No observation"));
 
   }
   chart();

@@ -1,0 +1,66 @@
+{
+  "target": "y_{i,t} = 1 iff 20-session split-adjusted stock price return > Nifty 50 (^NSEI) 20-session price return",
+  "horizon_sessions": 20,
+  "embargo_sessions": 20,
+  "label_maturity_rule": "train_origin + 20 <= fit_cutoff",
+  "primary_schedule": "Fixed 1 non-overlapping evaluation date every 20 NSE trading sessions",
+  "robustness_schedule": "Weekly overlapping evaluation every 5 NSE trading sessions (separate report)",
+  "old_holdout_exclusion": "Dates >= 2025-07-09 (previously seen in EVALUATION.md) excluded from fresh outer test",
+  "outer_periods": [
+    {
+      "label": "2019-H2",
+      "start": "2019-07-01",
+      "end": "2019-12-31"
+    },
+    {
+      "label": "2020",
+      "start": "2020-01-01",
+      "end": "2020-12-31"
+    },
+    {
+      "label": "2021",
+      "start": "2021-01-01",
+      "end": "2021-12-31"
+    },
+    {
+      "label": "2022",
+      "start": "2022-01-01",
+      "end": "2022-12-31"
+    },
+    {
+      "label": "2023",
+      "start": "2023-01-01",
+      "end": "2023-12-31"
+    },
+    {
+      "label": "2024-2025H1",
+      "start": "2024-01-01",
+      "end": "2025-06-30"
+    }
+  ],
+  "date_weighting": "Equal weight per forecast date (row weight = 1 / (N_dates * N_stocks_on_date))",
+  "sample_size_selection_rule": {
+    "description": "Smallest setup (fewest trailing years, preferring Nifty 50 over Nifty 100 on ties) within +0.0005 Brier AND -0.50 pp accuracy of best inner-validation setup on identical Nifty 50 validation dates.",
+    "brier_tolerance": 0.0005,
+    "accuracy_tolerance": 0.005
+  },
+  "candidate_selection_rule": {
+    "description": "On inner validation only, select (model_family, feature_groups, hyperparams) maximizing date-weighted directional accuracy subject to inner-val Brier <= min(0.2500, best_simple_baseline_brier) and inner-val balanced_accuracy >= 0.5050 (ties broken by lowest Brier); if none meets the constraint, select lowest inner-val Brier.",
+    "max_brier": 0.25,
+    "min_balanced_accuracy": 0.505
+  },
+  "outer_promotion_gates": {
+    "practical_accuracy_target_pp": 3.0,
+    "bootstrap_ci_level": 0.95,
+    "bootstrap_replicates": 10000,
+    "bootstrap_seed": 20261210,
+    "ci_must_exclude_zero": true,
+    "min_positive_periods": 4,
+    "leave_best_period_out_min_gain_pp": 1.5,
+    "max_bal_acc_regression_pp": 0.5,
+    "min_outer_bal_acc": 0.51,
+    "max_brier_regression": 0.0005,
+    "max_outer_brier": 0.25
+  },
+  "protocol_sha256": "4a6bd60cd03fa46b2bc2158043fb9406b877ae6850c62c08b2ba8250c9368210"
+}

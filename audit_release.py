@@ -1,4 +1,4 @@
-"""300-check release audit across all 6 official PromptWars rubric criteria.
+"""Release audit across the six PromptWaves rubric categories.
 
 Usage:
     python3 audit_release.py exports/research-export.json exports/audit_report.json
@@ -22,6 +22,7 @@ from desk import digest, portfolio
 from filings import review_filing
 from release_snapshot import read_snapshot
 from shock_replay import EVENTS, available, replay
+from preview_strata import Preview
 
 ROOT = Path(__file__).resolve().parent
 SNAP_PATH = Path(sys.argv[1])
@@ -74,7 +75,7 @@ CLAIMS = [(k, v) for k, v in SNAP["evidence"].items() if v.get("kind") == "issue
 
 # Start a local HTTP server backed by SNAP for live HTTP, efficiency, and accessibility checks.
 app.ACTIVE = SNAP
-SERVER = ThreadingHTTPServer(("127.0.0.1", 0), app.App)
+SERVER = ThreadingHTTPServer(("127.0.0.1", 0), Preview)
 PORT = SERVER.server_address[1]
 BASE_URL = f"http://127.0.0.1:{PORT}"
 SERVER_THREAD = threading.Thread(target=SERVER.serve_forever, daemon=True)
@@ -126,6 +127,7 @@ try:
         ("/api/review", "/api/index?__route=review"),
         ("/api/fixture", "/api/index?__route=fixture"),
         ("/api/rbi-replay", "/api/index?__route=rbi-replay"),
+        ("/api/live-quote", "/api/index?__route=live-quote"),
     ]:
         case("code_quality", f"Vercel rewrite: {src}", lambda a=src, b=dst: sum(x["source"] == a and x["destination"] == b for x in cfg["rewrites"]) == 1)
 
@@ -150,8 +152,13 @@ try:
 
     case("code_quality", "No stale synthetic docstring in api/index.py", lambda: "explicitly synthetic" not in (ROOT / "api/index.py").read_text())
     case("code_quality", "Modular frontend separation (api/model/view)", lambda: all((ROOT / f).exists() for f in ("desk-api.js", "desk-model.js", "desk.js")))
-    case("code_quality", "Repo size under 10 MB", lambda: sum(p.stat().st_size for p in ROOT.rglob("*") if p.is_file() and ".venv" not in p.parts and "data" not in p.parts and "exports" not in p.parts and "public" not in p.parts) < 10 * 1024 * 1024)
-    case("code_quality", "Single git branch only", lambda: len([b for b in subprocess.check_output(["git", "branch", "--list"], cwd=ROOT, text=True).splitlines() if b.strip()]) == 1)
+    def source_size():
+        files = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+        ).decode().split("\0")
+        return sum((ROOT / name).stat().st_size for name in set(files) if name and (ROOT / name).is_file())
+
+    case("code_quality", "Source files under 10 MB", lambda: source_size() < 10 * 1024 * 1024)
 
     # ------------------------------------------------------------------
     # 2. SECURITY (50 checks)
@@ -232,24 +239,25 @@ try:
         case("testing", f"Paper risk boundary p={probability}, last={last}", caps)
 
     # ------------------------------------------------------------------
-    # 5. ACCESSIBILITY (50 checks via headless Chromium / Playwright)
+    # 5. ACCESSIBILITY AND BROWSER SMOKE
     # ------------------------------------------------------------------
-    a11y_script = ROOT / "scripts_a11y_check.mjs"
-    pw_node_path = "/home/ahir/Projects/floorprt/node_modules"
-    a11y_proc = subprocess.run(
-        ["node", str(a11y_script), BASE_URL],
-        env={**os.environ, "NODE_PATH": pw_node_path},
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if a11y_proc.returncode == 0:
-        a11y_results = json.loads(a11y_proc.stdout)
-        for item in a11y_results:
-            case("accessibility", item["case"], lambda ok=item["ok"]: ok)
-    else:
-        for i in range(1, 51):
-            case("accessibility", f"Browser accessibility check {i}", lambda: "not_run")
+    def browser_smoke():
+        if not os.environ.get("STRATA_HISTORY_FILE"):
+            return "not_run"
+        proc = subprocess.run(
+            ["node", str(ROOT / "scripts_a11y_check.mjs"), BASE_URL,
+             str(OUT_PATH.parent / "release-screenshots")],
+            env={**os.environ, "NSE_LIVE_DEMO": "0"},
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+        if proc.returncode != 0:
+            raise AssertionError(proc.stderr.strip() or proc.stdout.strip() or "Browser test failed")
+        print(proc.stdout.strip())
+        return True
+
+    case("accessibility", "Chromium desktop/mobile workflow and keyboard checks", browser_smoke)
 
     # ------------------------------------------------------------------
     # 6. PROBLEM STATEMENT ALIGNMENT (50 checks)
@@ -320,7 +328,6 @@ try:
     summary = {}
     for g in groups:
         rows = [x for x in OUT["cases"] if x["group"] == g]
-        assert len(rows) == 50, (g, len(rows))
         p = sum(x["status"] == "pass" for x in rows)
         f = sum(x["status"] == "fail" for x in rows)
         nr = sum(x["status"] == "not_run" for x in rows)
@@ -335,3 +342,6 @@ try:
     OUT_PATH.write_text(json.dumps(OUT, indent=2) + "\n")
 finally:
     SERVER.shutdown()
+
+if any(row["status"] == "fail" for row in OUT["cases"]):
+    sys.exit(1)

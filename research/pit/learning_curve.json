@@ -1,0 +1,163 @@
+{
+  "pre_outer_4y_breadth_check": {
+    "date_range": [
+      "2015-03-17",
+      "2019-05-16"
+    ],
+    "rows": [
+      {
+        "window_years": 4,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 48430,
+        "labeled_eval_rows": 2617,
+        "unique_forecast_dates": 52,
+        "non_overlapping_forecast_dates": 52,
+        "accuracy": 0.524465,
+        "balanced_accuracy": 0.513463,
+        "brier": 0.249228
+      },
+      {
+        "window_years": 4,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 96661,
+        "labeled_eval_rows": 2617,
+        "unique_forecast_dates": 52,
+        "non_overlapping_forecast_dates": 52,
+        "accuracy": 0.507459,
+        "balanced_accuracy": 0.501532,
+        "brier": 0.249724
+      }
+    ]
+  },
+  "window_4y_vs_8y_same_dates": {
+    "date_range": [
+      "2019-03-13",
+      "2025-05-15"
+    ],
+    "rows": [
+      {
+        "window_years": 4,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 48340,
+        "labeled_eval_rows": 3848,
+        "unique_forecast_dates": 77,
+        "non_overlapping_forecast_dates": 77,
+        "accuracy": 0.502338,
+        "balanced_accuracy": 0.499329,
+        "brier": 0.250414
+      },
+      {
+        "window_years": 4,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 96069,
+        "labeled_eval_rows": 3848,
+        "unique_forecast_dates": 77,
+        "non_overlapping_forecast_dates": 77,
+        "accuracy": 0.494572,
+        "balanced_accuracy": 0.490753,
+        "brier": 0.250991
+      },
+      {
+        "window_years": 8,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 97751,
+        "labeled_eval_rows": 3848,
+        "unique_forecast_dates": 77,
+        "non_overlapping_forecast_dates": 77,
+        "accuracy": 0.502613,
+        "balanced_accuracy": 0.498937,
+        "brier": 0.250266
+      },
+      {
+        "window_years": 8,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 194620,
+        "labeled_eval_rows": 3848,
+        "unique_forecast_dates": 77,
+        "non_overlapping_forecast_dates": 77,
+        "accuracy": 0.503917,
+        "balanced_accuracy": 0.500032,
+        "brier": 0.250399
+      }
+    ]
+  },
+  "window_4y_8y_12y_same_dates": {
+    "date_range": [
+      "2023-03-01",
+      "2025-05-15"
+    ],
+    "rows": [
+      {
+        "window_years": 4,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 48224,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.474286,
+        "balanced_accuracy": 0.476738,
+        "brier": 0.251934
+      },
+      {
+        "window_years": 4,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 95644,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.463644,
+        "balanced_accuracy": 0.46907,
+        "brier": 0.252319
+      },
+      {
+        "window_years": 8,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 97695,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.483615,
+        "balanced_accuracy": 0.48939,
+        "brier": 0.251558
+      },
+      {
+        "window_years": 8,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 194185,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.482915,
+        "balanced_accuracy": 0.489984,
+        "brier": 0.251556
+      },
+      {
+        "window_years": 12,
+        "train_universe": "nifty50",
+        "mean_train_rows_per_origin": 146957,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.480758,
+        "balanced_accuracy": 0.488294,
+        "brier": 0.251403
+      },
+      {
+        "window_years": 12,
+        "train_universe": "nifty100",
+        "mean_train_rows_per_origin": 292642,
+        "labeled_eval_rows": 1398,
+        "unique_forecast_dates": 28,
+        "non_overlapping_forecast_dates": 28,
+        "accuracy": 0.475773,
+        "balanced_accuracy": 0.484344,
+        "brier": 0.251449
+      }
+    ]
+  },
+  "selected_setup": {
+    "window_years": 8,
+    "train_universe": "nifty50",
+    "rule": "Smallest setup (fewest trailing years, preferring Nifty 50 over Nifty 100 on ties) within +0.0005 Brier AND -0.50 pp accuracy of best inner-validation setup on identical Nifty 50 validation dates."
+  }
+}
