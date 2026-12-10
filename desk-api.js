@@ -14,6 +14,7 @@
     fetchSnapshot: () => requestJson("/api/export"),
     fetchRbiReplay: () => requestJson("/api/rbi-replay"),
     fetchFixture: () => requestJson("/api/fixture"),
+    fetchLiveQuote: (symbol) => requestJson("/api/live-quote?" + new URLSearchParams({ symbol })),
     submitClaimReview: (payload) =>
       requestJson("/api/review", {
         method: "POST",

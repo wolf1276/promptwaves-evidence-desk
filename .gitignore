@@ -8,3 +8,4 @@ exports/
 
 /public/
 .vercel/
+/node_modules/

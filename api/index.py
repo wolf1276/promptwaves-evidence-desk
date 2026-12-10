@@ -9,6 +9,9 @@ import app as evidence_desk
 from app import App
 from release_snapshot import read_snapshot
 
+if os.environ.get("VERCEL_ENV") == "production":
+    os.environ.setdefault("NSE_LIVE_DEMO", "1")
+
 try:
     evidence_desk.ACTIVE = read_snapshot(os.environ.get("EVIDENCE_DESK_SNAPSHOT", ""))
 except (TypeError, ValueError, KeyError, AttributeError):
@@ -23,11 +26,15 @@ class handler(App):
         if parsed.path in ("/api/index", "/api/index.py", "/api"):
             route = parse_qs(parsed.query).get("__route", [""])[0]
             return {"export": "/api/export", "fixture": "/api/fixture",
-                    "review": "/api/review", "rbi-replay": "/api/rbi-replay"}.get(route, "/not-found")
+                    "review": "/api/review", "live-quote": "/api/live-quote", "rbi-replay": "/api/rbi-replay"}.get(route, "/not-found")
         return parsed.path
 
     def do_GET(self):
+        parsed = urlsplit(self.path)
         self.path = self._canonical_path()
+        if self.path == "/api/live-quote":
+            self.path += "?" + parsed.query
+            return super().do_GET()
         if evidence_desk.ACTIVE is None:
             return self.send(503, {"error": "Research snapshot not configured. No forecast is displayed."})
         super().do_GET()

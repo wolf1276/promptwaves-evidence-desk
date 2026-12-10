@@ -247,6 +247,66 @@ def snapshot(path, symbol=None, benchmark_report_path=None):
     }
     return {**result, 'snapshot_sha256': digest(result)}
 
+def fetch_live_market_quote(symbol='INFY.NS', benchmark=INDEX):
+    """Fetch current NSE market quote with explicit source, IST timestamps, and delay status."""
+    import yfinance as yf
+
+    now = datetime.now(IST)
+    market_open = (
+        now.weekday() < 5
+        and ((now.hour == 9 and now.minute >= 15) or (10 <= now.hour < 15) or (now.hour == 15 and now.minute <= 30))
+    )
+
+    def _quote(ticker):
+        t = yf.Ticker(ticker)
+        fi = t.fast_info
+        hist = t.history(period='2d', interval='1m', auto_adjust=False, timeout=7, raise_errors=True)
+        if hist is None or len(hist) == 0:
+            raise ValueError(f'{ticker}: no intraday market bars returned')
+        last_ts = hist.index[-1].astimezone(IST)
+        last_px = float(hist['Close'].iloc[-1])
+        if not math.isfinite(last_px) or last_px <= 0:
+            raise ValueError(f'{ticker}: invalid market close')
+        prev_close = fi.get('previousClose')
+        if not isinstance(prev_close, (int, float)) or not math.isfinite(prev_close) or prev_close <= 0:
+            prev_close = None
+        chg_pct = None if prev_close is None else round(last_px / prev_close - 1.0, 6)
+        age_sec = max(0.0, (now - last_ts).total_seconds())
+        return {
+            'symbol': ticker,
+            'last_price': round(last_px, 4),
+            'previous_close': round(prev_close, 4) if prev_close is not None else None,
+            'intraday_change_pct': chg_pct,
+            'quote_timestamp_ist': last_ts.isoformat(),
+            'age_seconds': round(age_sec, 1),
+            'exchange': str(fi.get('exchange') or 'NSI'),
+        }
+
+    sym_q = _quote(symbol)
+    idx_q = _quote(benchmark)
+    max_age = max(sym_q['age_seconds'], idx_q['age_seconds'])
+    if not market_open:
+        is_delayed = True
+        delay_status = 'MARKET CLOSED — LAST NSE SESSION QUOTE (DELAYED / NOT LIVE STREAMING)'
+    elif max_age > 90.0:
+        is_delayed = True
+        delay_status = f'DELAYED ({round(max_age / 60.0, 1)} min lag from NSE feed)'
+    else:
+        is_delayed = False
+        delay_status = f'LIVE / NEAR-REAL-TIME (~{round(max_age)}s lag; public Yahoo Finance NSI feed, no exchange SLA)'
+
+    return {
+        'mode': 'live_market_quote',
+        'source': 'Yahoo Finance · NSE (NSI) 1-minute intraday feed via yfinance',
+        'fetched_at_ist': now.isoformat(),
+        'market_hours_open': market_open,
+        'is_delayed': is_delayed,
+        'delay_status': delay_status,
+        'symbol_quote': sym_q,
+        'benchmark_quote': idx_q,
+    }
+
+
 if __name__ == '__main__':
     import argparse
     cli = argparse.ArgumentParser()
