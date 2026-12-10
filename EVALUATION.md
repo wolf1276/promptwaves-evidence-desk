@@ -48,3 +48,10 @@ No organizer dataset was published on the Hack2Skill portal. We retained the 4-s
 ## Promotion Verdict
 
 **Keep conservative `coin_flip` / `ABSTAIN_CASH` baseline (`p = 50%`, `100% paper cash`).** On the larger 12-stock universe, the validation winner (`logreg_l2`) did not beat `0.2500` Brier on the frozen 20% holdout (`0.250004`), and no model approaches 98% accuracy on daily-close equity returns. Strata therefore displays the honest abstention state alongside the full benchmark table.
+
+## Verified Google Colab CLI Execution
+
+- **Runtime:** Google Colab CPU session `strata-bench` (`Python 3.13.18`, 2 vCPU, `numpy 2.4.6`, `scikit-learn 1.6.1`); GPU not needed given `38.47s` full CPU benchmark runtime.
+- **Smoke test:** Passed (`0.102s`, `lr_acc=0.8200`, `hgb_acc=0.8200` on synthetic sanity check).
+- **Reproducibility:** Identical `logreg_l2` (`0.2500` holdout Brier, `51.54%` bal acc), `momentum_10` (`0.2498`), `base_rate` (`0.2500`), and `coin_flip` (`0.2500`) on `expanded12` (`n = 204`); `boosted_tree` scored `0.2478` Brier (`52.30%` bal acc). Promotion verdict unchanged (`ABSTAIN_CASH`).
+- **Artifacts saved locally (ignored from Git):** `exports/colab/colab_benchmark_report.json`, `exports/colab/strata-bench.ipynb`, `exports/colab/strata-bench.jsonl`, `exports/colab/smoke_test.log`, `exports/colab/colab_train.log`. Session `strata-bench` terminated after download.
