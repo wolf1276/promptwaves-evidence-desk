@@ -49,4 +49,16 @@ The official RBI policy page was also checked: paragraph 10 matches the existing
 
 ## Demo production notes
 
-Cap locally captured the production workflow on an isolated 1920×1080 display. The first capture ended after the second shock when its display/browser closed, before the portfolio segment. The ending is recorded separately through actual production actions and joined; no actions or outcomes are fabricated. A lost-display Cap tail attempt timed out on stopping and is not used. FFmpeg supplies captions and the requested three smooth 1.3× focus zooms and meaningful click highlights. Raw projects and provider responses remain in ignored `exports/release/`, outside Git. Final media QA pending.
+Cap locally captured the production workflow on an isolated 1920×1080 display. The first capture ended after the second shock when its display/browser closed, before the portfolio segment. The ending is recorded separately through actual production actions and joined; no actions or outcomes are fabricated. A lost-display Cap tail attempt timed out on stopping and is not used. FFmpeg supplies captions and the requested three smooth 1.3× focus zooms and meaningful click highlights. Raw projects and provider responses remain in ignored `exports/release/`, outside Git. Initial media QA found black frames after the display disconnected. That damaged tail was discarded. The final edit uses the first 132 seconds plus a fresh 46-second production capture of the opposing shock, export and walkthrough. No black frames from the failed capture are included.
+
+
+## Final media QA
+
+- Artifact: `/home/ahir/Projects/promptwaves-evidence-desk/exports/release/strata-demo.mp4`.
+- `ffprobe`: exactly **178.000000 seconds**, **1920×1080**, **H.264**, **30 fps**, **yuv420p**. Captions are burned into a separate 90-pixel bottom band and do not cover controls.
+- Three cosine-eased 1.3× zooms: quote/source timestamp (27–41s), Judge citation (66–79s), shock entry/run (89–110s). The source zooms retain the entire source drawer; the shock result pulls back to show input, baseline and scenario together. Highlights use coordinates and times of actual meaningful browser clicks. Ordinary movement remains unzoomed.
+- Reviewed the complete visual timeline at one-second intervals, plus full-resolution frames of sources, input, both shock results, export and closing URL. Fixed source-drawer clipping and discarded the damaged black tail before final export. Final FFmpeg black detection found no black intervals; full-file decode emitted no errors.
+- Demo JSON download independently checked: original sealed baseline unchanged, positive hypothetical shock +9% over 20 sessions included.
+- Evidence: `exports/release/demo-ffprobe.json`, `demo-decode-errors.txt`, `video-blackcheck.log`, `video-review/`, `demo-export.json`, `demo-sha256.txt`. Real-time Chromium playback completion is recorded separately in `playback-result.json`.
+- Source corroboration: the issuer earnings-call transcript page 4 confirms the quoted revenue passage; the issuer Q2 fact sheet page 3 confirms the operating-margin row. The older exchange-filing PDF URL returned HTTP 403 to automated retrieval; the passage remains corroborated by the issuer fact sheet at https://www.infosys.com/investors/reports-filings/quarterly-results/2026-2027/q2/documents/fact-sheet.pdf#page=3 . No frozen source records were replaced.
+- No video uploaded, no Devfolio submission and no Hack2Skill retry used.

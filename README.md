@@ -115,8 +115,12 @@ STRATA_HISTORY_FILE=data/nse-prices-baseline4.json .venv/bin/python audit_releas
 | `landing.html`, `index.html`, `desk.css`, `orbit-layout.css` | Accessible overview and research terminal UI |
 | `desk-api.js`, `desk-model.js`, `desk.js` | Separated API fetching, percent formatting, and DOM rendering |
 | `market.py`, `market_view.py`, `benchmark_colab.py`, `desk.py` | Market retrieval, walk-forward benchmarking and paper risk sizing |
-| `filings.py`, `judge.py`, `shock_replay.py` | Approved issuer passages, deterministic evidence review and separate RBI stress replay |
+| `filings.py`, `judge.py`, `shock_replay.py` | Approved issuer passages, deterministic evidence review, RBI replay and explicit hypothetical shock overlays |
 | `release_snapshot.py`, `api/index.py`, `app.py` | Integrity-checked snapshot validation, fail-closed HTTP 503 Vercel adapter, local server |
 | `audit_release.py`, `test_*.py` | Release checks across six rubric categories, including the Chromium workflow |
 
 Layout adapted from [Orbit Prediction](https://github.com/wolf1276/orbit-prediction). Font licenses are in [`landing-fonts/`](landing-fonts/).
+
+## Release evidence and demo
+
+See [RELEASE_CHECKS.md](RELEASE_CHECKS.md) for measured local and signed-out production results. The local demo is `exports/release/strata-demo.mp4` (2:58, 1920×1080 H.264, captions and three 1.3× focus zooms). Media, raw captures and provider responses are deliberately excluded from Git.

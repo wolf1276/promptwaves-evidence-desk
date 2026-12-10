@@ -1,5 +1,7 @@
 # Dated filing evidence
 
+Historical experiment note. The current judging release adds novel hypothetical shocks; see [RELEASE_CHECKS.md](RELEASE_CHECKS.md) for current production checks. The limitations below describe the earlier filing-only iteration.
+
 The candidate build adds six source-linked claims from three issuers, each with its original publication day, document URL, passage locator and exact recorded claim. This is a curated proof of concept, not automatic news verification or an LLM agent. The source cards are contextual: they do not affect model probabilities or paper allocations.
 
 - [Reliance results](https://www.ril.com/sites/default/files/2026-10/SE_30102026_MR.pdf), Oct 30, 2026. Consolidated gross revenue and Reliance Retail EBITDA are separate, cited claims.
