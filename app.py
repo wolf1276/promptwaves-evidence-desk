@@ -33,7 +33,17 @@ class App(BaseHTTPRequestHandler):
             if ACTIVE is not None:
                 return self.send(404,{"error":"Synthetic replay is disabled in provider-price mode."})
             return self.send(200,{"source_id":"SIM-MACRO-01",**FIXTURE_SHOCKS["SIM-MACRO-01"]})
-        assets={"/":("landing.html","text/html"),"/desk":("index.html","text/html"),"/index.html":("index.html","text/html"),"/landing.css":("landing.css","text/css"),"/orbit-layout.css":("orbit-layout.css","text/css"),"/desk.js":("desk.js","text/javascript"),"/desk.css":("desk.css","text/css")}
+        assets = {
+            "/": ("landing.html", "text/html"),
+            "/desk": ("index.html", "text/html"),
+            "/index.html": ("index.html", "text/html"),
+            "/landing.css": ("landing.css", "text/css"),
+            "/orbit-layout.css": ("orbit-layout.css", "text/css"),
+            "/desk-api.js": ("desk-api.js", "text/javascript"),
+            "/desk-model.js": ("desk-model.js", "text/javascript"),
+            "/desk.js": ("desk.js", "text/javascript"),
+            "/desk.css": ("desk.css", "text/css"),
+        }
         for font in ("poppins-300.woff2","poppins-400.woff2","poppins-500.woff2","geist-mono.woff2"):
             assets["/landing-fonts/"+font]=("landing-fonts/"+font,"font/woff2")
         if self.path in assets:

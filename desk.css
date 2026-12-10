@@ -16,4 +16,12 @@ button,textarea,input{border-radius:2px}button{min-height:44px}
 button:hover{background:#c6d6ff;color:#07080a}
 button+button:hover{background:#262d3c;color:#f2f4f8}
 [hidden]{display:none!important}
+.skip-link{position:fixed;top:-100px;left:16px;z-index:100;background:#8fb0ff;color:#07080a;padding:10px 14px;font:600 .85rem system-ui;text-decoration:none;border-radius:2px}
+.skip-link:focus{top:12px}
+.table-wrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font:400 .82rem 'Geist Mono',ui-monospace,monospace}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{color:#f2f4f8}
+td{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 @media(max-width:540px){header{padding-block:24px}.grid{gap:0}}

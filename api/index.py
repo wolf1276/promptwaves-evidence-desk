@@ -1,4 +1,4 @@
-"""Vercel function adapter for the public, explicitly synthetic demo."""
+"""Vercel serverless adapter serving the integrity-checked historical market research snapshot."""
 import os
 from pathlib import Path
 from sys import path

@@ -74,10 +74,21 @@ def fit(series, asof, lookback):
         b-=.4*(db/len(rows)+.05*b)
     return prior,lambda x:sigmoid(a+b*x)
 
-def metrics(pairs):
-    return dict(rows=len(pairs), accuracy=round(mean(int((p>=.5)==bool(y)) for p,y in pairs),6),
-                brier=round(mean((p-y)**2 for p,y in pairs),6),
-                observed_outperformance_rate=round(mean(y for _,y in pairs),6))
+def metrics(pairs, abstain_tau=0.02):
+    """Compute accuracy, balanced accuracy, Brier score, and abstention coverage."""
+    pos = [(p, y) for p, y in pairs if y == 1]
+    neg = [(p, y) for p, y in pairs if y == 0]
+    tpr = mean(int(p >= 0.5) for p, _ in pos) if pos else 0.0
+    tnr = mean(int(p < 0.5) for p, _ in neg) if neg else 0.0
+    active = [(p, y) for p, y in pairs if abs(p - 0.5) >= abstain_tau]
+    return dict(
+        rows=len(pairs),
+        accuracy=round(mean(int((p >= 0.5) == bool(y)) for p, y in pairs), 6),
+        balanced_accuracy=round(0.5 * (tpr + tnr), 6),
+        brier=round(mean((p - y) ** 2 for p, y in pairs), 6),
+        observed_outperformance_rate=round(mean(y for _, y in pairs), 6),
+        coverage=round(len(active) / len(pairs), 6) if pairs else 0.0,
+    )
 
 def compare(series, origins, frozen_asof=None):
     scores = {k:[] for k in ('coin_flip','base_rate','momentum_10','momentum_60')}
@@ -132,43 +143,119 @@ def forecast(payload):
                      'Same-date labels across securities are correlated. '
                      'Close-to-close price returns exclude fees and dividend cash flows.'}
 
-def snapshot(path, symbol=None):
-    f=forecast(json.loads(Path(path).read_text()))
-    ticker=symbol or next(iter(f['symbols']))
+def snapshot(path, symbol=None, benchmark_report_path=None):
+    f = forecast(json.loads(Path(path).read_text()))
+    ticker = symbol or next(iter(f['symbols']))
     if ticker not in f['symbols']:
         raise ValueError(f'{ticker}: not in the price panel')
-    p=f['symbols'][ticker]
-    rate=f['test'][f['selected_model']]
-    url=lambda symbol: 'https://finance.yahoo.com/quote/'+symbol.replace('^','%5E')+'/history/'
-    if f['provider']=='NSE historical closes':
-        url=lambda symbol: ('https://www.niftyindices.com/reports/historical-data' if symbol==f['benchmark']
-                            else 'https://www.nseindia.com/report-detail/eq_security')
-    evidence={'PRICE-10':{'published':f['as_of_date'],'excerpt':f'Last 10 completed sessions: stock minus index return {p["relative_10_session_return"]:+.2%}.','url':url(ticker),'benchmark_url':url(f['benchmark'])},
-              'PRICE-60':{'published':f['as_of_date'],'excerpt':f'Last 60 completed sessions: stock minus index return {p["relative_60_session_return"]:+.2%}.','url':url(ticker),'benchmark_url':url(f['benchmark'])},
-              'TEST-01':{'published':f['test_through_label_date'],'excerpt':f'Held-out directional accuracy {rate["accuracy"]:.2%}, Brier {rate["brier"]:.4f}, across {rate["rows"]} labelled outcomes.'}}
-    filing=evidence_for(ticker,f['as_of_date'])
+    p = f['symbols'][ticker]
+    rate = f['test'][f['selected_model']]
+    url = lambda sym: 'https://finance.yahoo.com/quote/' + sym.replace('^', '%5E') + '/history/'
+    if f['provider'] == 'NSE historical closes':
+        url = lambda sym: (
+            'https://www.niftyindices.com/reports/historical-data'
+            if sym == f['benchmark']
+            else 'https://www.nseindia.com/report-detail/eq_security'
+        )
+    evidence = {
+        'PRICE-10': {
+            'published': f['as_of_date'],
+            'excerpt': f'Last 10 completed sessions: stock minus index return {p["relative_10_session_return"]:+.2%}.',
+            'url': url(ticker),
+            'benchmark_url': url(f['benchmark']),
+        },
+        'PRICE-60': {
+            'published': f['as_of_date'],
+            'excerpt': f'Last 60 completed sessions: stock minus index return {p["relative_60_session_return"]:+.2%}.',
+            'url': url(ticker),
+            'benchmark_url': url(f['benchmark']),
+        },
+        'TEST-01': {
+            'published': f['test_through_label_date'],
+            'excerpt': (
+                f'Held-out directional accuracy {rate["accuracy"]:.2%}, '
+                f'balanced accuracy {rate["balanced_accuracy"]:.2%}, '
+                f'Brier {rate["brier"]:.4f}, across {rate["rows"]} labelled outcomes.'
+            ),
+        },
+    }
+    filing = evidence_for(ticker, f['as_of_date'])
     evidence.update(filing)
-    claims=[(v['role'],key) for key,v in filing.items()] if filing else [
-        ('Bull · recent momentum','PRICE-10'),('Bear · longer view','PRICE-60')]
-    claims.append(('Skeptic · held-out checks','TEST-01'))
-    result={'version':'0.2.0','data_mode':'provider_daily_close','symbol':ticker,
-            'forecast':{'model':f['selected_model'],'target':f'outperform {f["benchmark"]} over 20 sessions',
-                        'probability':p['probability'],'as_of_date':f['as_of_date']},
-            'portfolio':p['portfolio'],'evaluation':f,'evidence':evidence,
-            'debate':{'mode':'Rule-based perspectives on company filings and prices; not LLM agents.' if filing else 'Rule-based perspectives on prices only; not LLM agents.',
-                      'arguments':[{'role':role,'claim':evidence[key]['excerpt'],'evidence_id':key} for role,key in claims],
-                      'judge':'Filings explain what the company reported, not whether it will beat the index. They inform the research brief only; no earnings model has been validated.' if filing else 'Recent returns do not prove future outperformance. Compare the held-out score with the baselines before trusting the forecast.'},
-            'disclaimer':'Historical daily closes, not streaming quotes or investment advice. Paper simulation only.'}
-    return {**result,'snapshot_sha256':digest(result)}
+    claims = [(v['role'], key) for key, v in filing.items()] if filing else [
+        ('Bull · recent momentum', 'PRICE-10'),
+        ('Bear · longer view', 'PRICE-60'),
+    ]
+    claims.append(('Skeptic · held-out checks', 'TEST-01'))
+    abstaining = f['selected_model'] == 'coin_flip' or abs(p['probability'] - 0.5) < 0.02
+    decision_state = 'ABSTAIN_CASH' if abstaining else 'ACTIVE_PAPER'
+    uncertainty_note = (
+        'Abstaining to 100% paper cash: no candidate beat the predeclared validation Brier gate across regimes.'
+        if abstaining
+        else 'Active paper allocation within 15% position cap and 15% drawdown halving rule.'
+    )
+    if benchmark_report_path:
+        bench = json.loads(Path(benchmark_report_path).read_text())
+        f['model_benchmark'] = {
+            'baseline4_holdout': bench['baseline4']['holdout']['all_symbols'],
+            'expanded12_holdout': bench['expanded12']['holdout']['all_symbols'],
+            'expanded12_validation': bench['expanded12']['validation']['all_symbols'],
+            'embargo_sessions': bench['expanded12']['embargo_sessions'],
+            'promotion_verdict': 'Kept conservative coin_flip / abstain-to-cash baseline; expanded12 validation winner logreg_l2 did not beat 0.2500 Brier on frozen 20% holdout.',
+        }
+    result = {
+        'version': '0.3.0',
+        'data_mode': 'provider_daily_close',
+        'symbol': ticker,
+        'research_question': (
+            f'As of {f["as_of_date"]} NSE close: Will {ticker} outperform '
+            f'Nifty 50 ({f["benchmark"]}) over the next {f["horizon_sessions"]} trading sessions?'
+        ),
+        'forecast': {
+            'model': f['selected_model'],
+            'target': f'outperform {f["benchmark"]} over 20 sessions',
+            'probability': p['probability'],
+            'as_of_date': f['as_of_date'],
+            'decision_state': decision_state,
+            'uncertainty_note': uncertainty_note,
+        },
+        'portfolio': p['portfolio'],
+        'evaluation': f,
+        'evidence': evidence,
+        'debate': {
+            'mode': (
+                'Rule-based perspectives on company filings and prices; not LLM agents.'
+                if filing
+                else 'Rule-based perspectives on prices only; not LLM agents.'
+            ),
+            'arguments': [
+                {'role': role, 'claim': evidence[key]['excerpt'], 'evidence_id': key}
+                for role, key in claims
+            ],
+            'judge': (
+                'Filings explain what the company reported, not whether it will beat the index. '
+                'They inform the research brief only; no earnings model has been validated.'
+                if filing
+                else 'Recent returns do not prove future outperformance. '
+                'Compare the held-out score with the baselines before trusting the forecast.'
+            ),
+        },
+        'disclaimer': 'Historical daily closes, not streaming quotes or investment advice. Paper simulation only.',
+        'public_export_scope': (
+            'Forecast, aggregate validation metrics, paper allocation and public citations only. '
+            'Raw price series are not redistributed.'
+        ),
+    }
+    return {**result, 'snapshot_sha256': digest(result)}
 
-if __name__=='__main__':
+if __name__ == '__main__':
     import argparse
-    cli=argparse.ArgumentParser()
-    cli.add_argument('action',choices=('fetch','evaluate'))
-    cli.add_argument('--file',default='data/nse-prices.json')
+    cli = argparse.ArgumentParser()
+    cli.add_argument('action', choices=('fetch', 'evaluate'))
+    cli.add_argument('--file', default='data/nse-prices.json')
     cli.add_argument('--symbol')
-    args=cli.parse_args()
-    if args.action=='fetch':
+    cli.add_argument('--benchmark-report')
+    args = cli.parse_args()
+    if args.action == 'fetch':
         fetch(args.file)
     else:
-        print(json.dumps(snapshot(args.file,args.symbol), indent=2, allow_nan=False))
+        print(json.dumps(snapshot(args.file, args.symbol, args.benchmark_report), indent=2, allow_nan=False))

@@ -1,0 +1,29 @@
+"use strict";
+/* Data-fetching layer for Strata research desk. */
+(function (root) {
+  async function requestJson(path, options) {
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || "Request failed");
+    }
+    return data;
+  }
+
+  const StrataApi = {
+    fetchSnapshot: () => requestJson("/api/export"),
+    fetchRbiReplay: () => requestJson("/api/rbi-replay"),
+    fetchFixture: () => requestJson("/api/fixture"),
+    submitClaimReview: (payload) =>
+      requestJson("/api/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+  };
+
+  root.StrataApi = StrataApi;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = StrataApi;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : window);

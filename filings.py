@@ -33,18 +33,40 @@ def evidence_for(symbol, as_of):
             if ticker==symbol and date.fromisoformat(published)<cutoff}
 
 def review_filing(snapshot, item):
-    text=item.get('text') if isinstance(item,dict) else None
-    source_id=item.get('source_id','') if isinstance(item,dict) else None
-    if not isinstance(text,str) or not 1<=len(text.strip())<=4000 or not isinstance(source_id,str) or len(source_id)>80:
+    text = item.get('text') if isinstance(item, dict) else None
+    source_id = item.get('source_id', '') if isinstance(item, dict) else None
+    if (
+        not isinstance(text, str)
+        or not 1 <= len(text.strip()) <= 4000
+        or not isinstance(source_id, str)
+        or len(source_id) > 80
+    ):
         raise ValueError('Invalid item')
-    source=snapshot['evidence'].get(source_id)
-    exact=(source and source.get('kind')=='issuer_filing' and text==source['excerpt'])
-    return dict(decision='Matched issuer evidence' if exact else 'Unverified',
-                reason=('The document ID and exact recorded claim match a dated issuer source. This gives context, not a new model signal.'
-                        if exact else 'The text does not match an eligible issuer record. It was excluded.'),
-                source={**source,'id':source_id} if exact else None,
-                forecast=snapshot['forecast'],portfolio=snapshot['portfolio'],scenario=None,
-                before_sha256=snapshot['snapshot_sha256'],after_sha256=snapshot['snapshot_sha256'])
+    source = snapshot['evidence'].get(source_id)
+    is_filing = bool(source and source.get('kind') == 'issuer_filing')
+    exact = bool(is_filing and text == source['excerpt'])
+    if exact:
+        reason = (
+            'The document ID and exact recorded claim match a dated issuer source. '
+            'This gives context, not a new model signal.'
+        )
+    elif is_filing:
+        reason = (
+            f'Numeric/text mismatch against recorded primary source {source_id}. '
+            'The altered claim was refused and excluded from calculations.'
+        )
+    else:
+        reason = 'Unrecognized or unverified source ID. The claim was refused and excluded.'
+    return dict(
+        decision='Matched issuer evidence' if exact else 'Unverified',
+        reason=reason,
+        source={**source, 'id': source_id} if exact else None,
+        forecast=snapshot['forecast'],
+        portfolio=snapshot['portfolio'],
+        scenario=None,
+        before_sha256=snapshot['snapshot_sha256'],
+        after_sha256=snapshot['snapshot_sha256'],
+    )
 
 def release_audit(prices, benchmark, dates=RIL_RELEASES, horizon=20):
     common=sorted(prices.keys() & benchmark.keys())

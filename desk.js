@@ -1,69 +1,245 @@
 "use strict";
-const el=id=>document.getElementById(id);
-const pc=x=>new Intl.NumberFormat("en",{style:"percent",maximumFractionDigits:2}).format(x);
-const set=(id,value)=>{el(id).textContent=value;};
-const para=(text)=>{const p=document.createElement("p");p.textContent=text;return p;};
-async function api(path,options){
- const response=await fetch(path,options); const data=await response.json();
- if(!response.ok) throw new Error(data.error||"Request failed");return data;
-}
-async function init(){
- const d=await api("/api/export");
- set("prob",pc(d.forecast.probability));set("target",d.symbol+" · "+d.forecast.target);
- const live=d.data_mode==="provider_daily_close";
- set("data-mode",live?"HISTORICAL MARKET SNAPSHOT":"OFFLINE TEST FIXTURE");
- if(live){
-  const ev=d.evaluation, m=ev.test[ev.selected_model];
-  el("fixture").hidden=true;
-  el("rbi").hidden=ev.as_of_date<="2026-12-04";
-  set("shock-prompt","Paste a claim, or load a cited filing below. Unverified text cannot change the frozen forecast.");
-  set("model",ev.provider+" · "+ev.as_of_date+" · Held out: "+pc(m.accuracy)+" accuracy / "+m.brier.toFixed(3)+" Brier");
- } else set("model",d.forecast.model+" · cutoff session "+d.forecast.as_of_day);
- set("weight",pc(d.portfolio.company_weight));set("cash",pc(d.portfolio.cash_weight)+" in paper cash");
- set("risk",d.portfolio.risk_rule);set("mode",d.debate.mode);
- for(const a of d.debate.arguments){
-  const detail=document.createElement("details"), summary=document.createElement("summary");
-  summary.textContent=a.role+" — "+a.claim; const s=d.evidence[a.evidence_id];
-  detail.append(summary,para(a.evidence_id+" · "+s.published+" · "+s.excerpt));
-  for(const [label,url] of [[s.locator||"Stock closes",s.url],["Benchmark closes",s.benchmark_url]]){
-   if(url){const link=document.createElement("a");link.href=url;link.textContent=label;link.target="_blank";link.rel="noopener noreferrer";const line=document.createElement("p");line.append(link);detail.append(line);}
+/* DOM rendering and accessible event wiring for Strata research desk. */
+(function () {
+  const api = window.StrataApi;
+  const model = window.StrataModel;
+  const el = (id) => document.getElementById(id);
+  const set = (id, value) => {
+    const node = el(id);
+    if (node) node.textContent = value;
+  };
+  const para = (text) => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    return p;
+  };
+
+  let currentViewModel = null;
+
+  function renderDebate(snapshot) {
+    const container = el("debate");
+    container.replaceChildren();
+    for (const arg of snapshot.debate.arguments) {
+      const detail = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = `${arg.role} — ${arg.claim}`;
+      const source = snapshot.evidence[arg.evidence_id];
+      detail.append(
+        summary,
+        para(`${arg.evidence_id} · ${source.published} · ${source.excerpt}`)
+      );
+
+      for (const [label, url] of [
+        [source.locator || "Stock closes", source.url],
+        ["Benchmark closes", source.benchmark_url],
+      ]) {
+        if (url) {
+          const link = document.createElement("a");
+          link.href = url;
+          link.textContent = label;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const line = document.createElement("p");
+          line.append(link);
+          detail.append(line);
+        }
+      }
+
+      if (source.kind === "issuer_filing") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Review cited claim";
+        button.addEventListener("click", () => {
+          el("src").value = arg.evidence_id;
+          el("text").value = source.excerpt;
+          runReview().catch(showError);
+          el("result").scrollIntoView({ block: "nearest" });
+        });
+        detail.append(button);
+      }
+      container.append(detail);
+    }
   }
-  if(s.kind==="issuer_filing"){
-   const button=document.createElement("button");button.type="button";button.textContent="Review cited claim";
-   button.addEventListener("click",()=>{el("src").value=a.evidence_id;el("text").value=s.excerpt;run().catch(err);el("result").scrollIntoView({block:"nearest"});});
-   detail.append(button);
+
+  function renderBenchmark(vm) {
+    const tbody = el("benchmark-body");
+    const section = el("benchmark-details");
+    if (!tbody || !section) return;
+    if (!vm.benchmarkRows.length) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    tbody.replaceChildren();
+    for (const row of vm.benchmarkRows) {
+      const tr = document.createElement("tr");
+      for (const cell of [
+        row.model,
+        row.accuracy,
+        row.balancedAccuracy,
+        row.brier,
+        row.coverage,
+        String(row.rows),
+      ]) {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    set("benchmark-note", vm.benchmarkNote);
   }
-  el("debate").append(detail);
- }
- set("judge","Judge: "+d.debate.judge);set("disclaimer",d.disclaimer);
-}
-async function run(){
- const d=await api("/api/review",{method:"POST",headers:{"Content-Type":"application/json"},
- body:JSON.stringify({text:el("text").value,source_id:el("src").value})});
- const strong=document.createElement("strong");strong.textContent=d.decision;
- el("result").replaceChildren(strong,para(d.reason),para("Forecast "+pc(d.forecast.probability)+" · paper weight "+pc(d.portfolio.company_weight)+" · frozen snapshot unchanged"));
- if(d.source){
-  const p=para(d.source.published+" · "+d.source.locator+" ");
-  if(d.source.url){const a=document.createElement("a");a.href=d.source.url;a.textContent="Open source";a.rel="noopener noreferrer";a.target="_blank";p.append(a);}
-  el("result").append(p);
- }
- if(d.macro_replay){
-  const r=d.macro_replay;
-  el("result").append(para(r.source.text),para("Illustrative stress, not a predicted effect of the rate decision."));
-  for(const s of r.scenarios){
-   el("result").append(para("If the stock moves "+pc(s.assumed_stock_return)+": paper portfolio "+
-    pc(s.current_paper_return)+" · with hypothetical 10% exposure "+pc(s.example_10pct_exposure_return)));
+
+  function renderReviewResult(data) {
+    const result = el("result");
+    const strong = document.createElement("strong");
+    strong.textContent = data.decision;
+    result.replaceChildren(
+      strong,
+      para(data.reason),
+      para(
+        `Forecast ${model.formatPercent(data.forecast.probability)} · ` +
+          `paper weight ${model.formatPercent(data.portfolio.company_weight)} · ` +
+          `baseline SHA-256 unchanged (${(data.after_sha256 || "").slice(0, 12)}…)`
+      )
+    );
+
+    if (data.source) {
+      const line = para(`${data.source.published} · ${data.source.locator} `);
+      if (data.source.url) {
+        const link = document.createElement("a");
+        link.href = data.source.url;
+        link.textContent = "Open source";
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+        line.append(link);
+      }
+      result.append(line);
+    }
+
+    if (data.macro_replay) {
+      const replay = data.macro_replay;
+      result.append(
+        para(replay.source.text),
+        para("Illustrative stress only, not a predicted effect of the rate decision.")
+      );
+      for (const s of replay.scenarios) {
+        result.append(
+          para(
+            `If the stock moves ${model.formatPercent(s.assumed_stock_return)}: ` +
+              `paper portfolio ${model.formatPercent(s.current_paper_return)} · ` +
+              `with hypothetical 10% exposure ${model.formatPercent(s.example_10pct_exposure_return)}`
+          )
+        );
+      }
+    }
+
+    if (data.scenario) {
+      result.append(
+        para(data.scenario.excerpt),
+        para(
+          `${data.scenario.assumption} Estimated portfolio effect under that assumption: ` +
+            `${model.formatPercent(data.scenario.paper_portfolio_return)}.`
+        )
+      );
+    }
   }
- }
- if(d.scenario) el("result").append(para(d.scenario.excerpt),para(d.scenario.assumption+" Estimated portfolio effect under that assumption: "+pc(d.scenario.paper_portfolio_return)+"."));
-}
-const err=e=>set("result",e.message);
-el("shock").addEventListener("submit",e=>{e.preventDefault();run().catch(err);});
-el("fixture").addEventListener("click",async()=>{try{const f=await api("/api/fixture");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
-el("rbi").addEventListener("click",async()=>{try{const f=await api("/api/rbi-replay");el("text").value=f.text;el("src").value=f.source_id;await run();}catch(e){err(e);}});
-init().catch(e=>{
- set("data-mode","SNAPSHOT UNAVAILABLE");
- el("load-error").hidden=false;
- set("load-error",e.message);
- document.querySelectorAll('main > section, main > article, main > footer, .desk-nav a[download]').forEach(node=>{node.hidden=true;});
-});
+
+  function showError(err) {
+    set("result", err.message || "Request failed");
+  }
+
+  async function runReview() {
+    const data = await api.submitClaimReview({
+      text: el("text").value,
+      source_id: el("src").value,
+    });
+    renderReviewResult(data);
+  }
+
+  async function init() {
+    const snapshot = await api.fetchSnapshot();
+    const vm = model.buildResearchViewModel(snapshot);
+    currentViewModel = vm;
+
+    set("data-mode", vm.dataModeLabel);
+    set("research-question", vm.question);
+    set("prob", vm.probabilityText);
+    set("target", vm.targetText);
+    set("model", vm.modelSummary);
+    set("uncertainty-badge", vm.uncertaintyBadge);
+    set("uncertainty-note", `${vm.uncertaintyNote} Snapshot SHA-256: ${vm.snapshotHashShort}…`);
+
+    set("weight", vm.weightText);
+    set("cash", vm.cashText);
+    set("risk", vm.riskRule);
+    set("mode", snapshot.debate.mode);
+    set("judge", `Judge: ${snapshot.debate.judge}`);
+    set("disclaimer", snapshot.disclaimer);
+
+    el("fixture").hidden = vm.isHistorical;
+    el("rbi").hidden = !vm.canReplayRbi;
+    el("demo-valid").hidden = !vm.primaryFiling;
+    if (vm.isHistorical) {
+      set(
+        "shock-prompt",
+        "Verify a dated primary-source filing, test an altered claim refusal, or replay the cited RBI decision. Unverified text cannot change the frozen forecast."
+      );
+    }
+
+    renderDebate(snapshot);
+    renderBenchmark(vm);
+  }
+
+  el("shock").addEventListener("submit", (event) => {
+    event.preventDefault();
+    runReview().catch(showError);
+  });
+
+  el("demo-valid").addEventListener("click", () => {
+    if (!currentViewModel || !currentViewModel.primaryFiling) return;
+    el("src").value = currentViewModel.primaryFiling.source_id;
+    el("text").value = currentViewModel.primaryFiling.text;
+    runReview().catch(showError);
+  });
+
+  el("demo-tampered").addEventListener("click", () => {
+    if (!currentViewModel) return;
+    el("src").value = currentViewModel.tamperedDemo.source_id;
+    el("text").value = currentViewModel.tamperedDemo.text;
+    runReview().catch(showError);
+  });
+
+  el("fixture").addEventListener("click", async () => {
+    try {
+      const f = await api.fetchFixture();
+      el("text").value = f.text;
+      el("src").value = f.source_id;
+      await runReview();
+    } catch (e) {
+      showError(e);
+    }
+  });
+
+  el("rbi").addEventListener("click", async () => {
+    try {
+      const f = await api.fetchRbiReplay();
+      el("text").value = f.text;
+      el("src").value = f.source_id;
+      await runReview();
+    } catch (e) {
+      showError(e);
+    }
+  });
+
+  init().catch((e) => {
+    set("data-mode", "SNAPSHOT UNAVAILABLE");
+    el("load-error").hidden = false;
+    set("load-error", e.message);
+    document
+      .querySelectorAll("main > section, main > article, main > footer, .desk-nav a[download]")
+      .forEach((node) => {
+        node.hidden = true;
+      });
+  });
+})();
