@@ -34,3 +34,19 @@
 - Exact Yahoo timestamp/close comparisons passed for INFY, TCS and Nifty (`25722.44921875`) at 2026-12-10 15:29 IST. The current session is closed; observations correctly use last-close wording, not live.
 - Cap 0.6.3 capture test and MP4 export succeeded despite doctor reporting missing standalone exporter. Dedicated Xvfb display test produced genuine 1920×1080, 30 fps local Cap footage. No private apps or notifications exist on that display. No upload performed.
 - Demo-readability refinement: use the existing responsive two-column grid for surprise input and output so the original assumptions and baseline/scenario remain visible together on desktop.
+
+## Final gate evidence (5d79115)
+
+| Gate | Result | Authoritative evidence |
+| --- | --- | --- |
+| Indian market observations | PASS | `exports/release/provider-verification.json` compares stock/Nifty timestamps and closes to exact Yahoo rows. `market-production.json` checks displayed prices, source drawer timestamps, ticker switching, unsupported ticker and simulated feed failure without history. |
+| Signed-out live judging | PASS | `browser-production-final.json`: desktop/mobile fresh sessions enter a new issuer headline, rerun, open exact citation, inspect Bull/Bear/Risk/Judge, then reject an unsupported rumor. Original issuer headline independently checked at its linked publisher page. |
+| Novel surprise shocks | PASS | Same browser evidence runs an export-restriction decline and AI-productivity rise, rejects ambiguous/invalid inputs, verifies baseline fingerprint, preserves review records and exports scenario across navigation. Unit tests cover extremes, repeats, explicit assumptions and active/cash portfolio arithmetic. |
+
+The public alias's exact deployed SHA `5d79115231c332d2e4c5a8431d1fa7a169188f24` was read from Vercel's deployment API, and production `desk.js` was byte-compared to the worktree. Evidence: `exports/release/commit-deployment.json`. A fresh context showed no previous scenario. Current observations are last-close observations, not a claim of market-open testing; open/delayed/stale cases use controlled unit inputs. Provider failure in the production UI check was deliberately injected at the browser network boundary and labeled as a simulation.
+
+The official RBI policy page was also checked: paragraph 10 matches the existing replay passage. No frozen forecast, source catalog or model promotion changed.
+
+## Demo production notes
+
+Cap locally captured the production workflow on an isolated 1920×1080 display. The first capture ended after the second shock when its display/browser closed, before the portfolio segment. The ending is recorded separately through actual production actions and joined; no actions or outcomes are fabricated. A lost-display Cap tail attempt timed out on stopping and is not used. FFmpeg supplies captions and the requested three smooth 1.3× focus zooms and meaningful click highlights. Raw projects and provider responses remain in ignored `exports/release/`, outside Git. Final media QA pending.

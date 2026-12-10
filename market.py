@@ -266,7 +266,7 @@ def fetch_live_market_quote(symbol='INFY.NS', benchmark=INDEX):
     stock_quote = quote(symbol)
     index_quote = quote(benchmark) if benchmark else None
     return {
-        'mode': 'live_market_quote',
+        'mode': 'provider_minute_bar',
         'source': 'Yahoo Finance via yfinance · NSE 1-minute bars',
         'fetched_at_ist': datetime.now(IST).isoformat(),
         'symbol_quote': stock_quote,

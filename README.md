@@ -103,7 +103,7 @@ colab run -s strata-bench benchmark_colab.py --fetch --out /content/benchmark_re
 node prepare-vercel.mjs
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium
-node release-browser.mjs # local preview on port 8012; override STRATA_URL for production
+STRATA_URL=http://127.0.0.1:8000 node release-browser.mjs # use STRATA_URL=https://strata-promptwaves.vercel.app for production
 .venv/bin/python verify-provider.py # public quote versus exact Yahoo minute-bar row
 STRATA_HISTORY_FILE=data/nse-prices-baseline4.json .venv/bin/python audit_release.py exports/research-export.json exports/final_release_audit.json
 ```
