@@ -5,7 +5,9 @@ from desk import digest
 EVENTS={
     'RBI-MPC-2026-12-04':{
         'published':'2026-12-04','url':'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64116',
-        'locator':'Monetary Policy Decisions, repo-rate decision',
+        'locator':'Monetary Policy Decisions, paragraph 10',
+        'publisher':'Reserve Bank of India',
+        'passage':'the MPC voted to increase the policy repo rate by 50 basis points to 6.00 per cent.',
         'text':'The RBI Monetary Policy Committee raised the policy repo rate by 50 basis points to 6.00%.',
         'change_bp':50,'repo_pct':6.00,
     }

@@ -92,13 +92,22 @@ def max_drawdown(values):
         loss = max(loss,(peak-x)/peak)
     return loss
 
-def portfolio(series, p):
-    limit = min(POSITION_CAP, SECTOR_CAP)
-    weight = min(limit, max(0, p-.5)*1.5)
-    dr = max_drawdown([r["company"] for r in series[-60:]])
-    if dr >= .15:
+DRAWDOWN_THRESHOLD = .15
+
+
+def paper_weight(forecast, limits):
+    if forecast.get("decision_state") == "ABSTAIN_CASH":
+        return 0.0
+    limit = min(limits.get("position_cap", POSITION_CAP), limits.get("sector_cap", SECTOR_CAP))
+    weight = min(limit, max(0, forecast["probability"] - .5) * 1.5)
+    if limits.get("underlying_60_session_drawdown", 0) >= DRAWDOWN_THRESHOLD:
         weight *= .5
-    weight = round(weight,4)
+    return round(weight, 4)
+
+
+def portfolio(series, p):
+    dr = max_drawdown([r["company"] for r in series[-60:]])
+    weight = paper_weight({"probability": p}, {"underlying_60_session_drawdown": dr})
     return {"company_weight":weight, "cash_weight":round(1-weight,4),
             "position_cap":POSITION_CAP, "sector_cap":SECTOR_CAP,
             "underlying_60_session_drawdown":round(dr,4),

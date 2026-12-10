@@ -6,18 +6,16 @@ const el = id => document.getElementById(id);
 const symbols = ["INFY.NS", "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS"];
 const params = new URLSearchParams(location.search);
 const view = ["judge", "portfolio"].includes(params.get("view")) ? params.get("view") : "research";
-let symbol = (params.get("symbol") || symbols[0]).toUpperCase();
-let snapshot, snapshotError, market, reviewResult, replay, excluded, chartRange = 60;
-let sourceTrigger;
-const verifiedPassages = {
-  "INFY-Q2-REVENUE": {
-    page: "33",
-    passage: "delivered $5,145 million in Q2 revenues, year on year growth of 1.5%",
-  },
-  "INFY-Q2-MARGIN": { page: "33", passage: "Operating margin was stable at 21.0%." },
+const ticker = value => {
+  const upper = value.trim().toUpperCase();
+  return symbols.includes(upper + ".NS") ? upper + ".NS" : upper;
 };
+let symbol = ticker(params.get("symbol") || symbols[0]);
+let snapshot, snapshotError, market, replay, stressResult, chartRange = 60;
+let sources = {}, sourceError, sourceTrigger;
+const decisions = {};
 
-const pct = value => Number.isFinite(value) ? model.formatPercent(value) : "Unavailable";
+const pct = value => Number.isFinite(value) ? model.formatPercent(value === 0 ? 0 : value) : "Unavailable";
 const text = (id, value) => { if (el(id)) el(id).textContent = value; };
 const node = (tag, value, className) => {
   const item = document.createElement(tag);
@@ -44,27 +42,14 @@ function sourceButton(id, record, label = id) {
 }
 function openSource(button, id, record) {
   sourceTrigger = button;
-  const company = record.symbol || active()?.symbol;
-  const issuer = { "INFY.NS": "Infosys", "TCS.NS": "Tata Consultancy Services", "RELIANCE.NS": "Reliance Industries" }[company];
-  const publisher = record.publisher || (record.kind === "issuer_filing" ? issuer :
-    id.startsWith("RBI-") ? "Reserve Bank of India" : id.startsWith("PRICE-") ? snapshot?.evaluation?.provider : "Strata research");
-  const title = node("h2", record.title || (id.startsWith("RBI-") ? "Monetary Policy Statement 2026–27 · December MPC resolution" :
-    record.kind === "issuer_filing" ? publisher + " Q2 FY27 results" : id));
+  const title = node("h2", record.title || id);
   title.id = "evidence-title";
-  const verified = record.url?.includes("/2026/outcome-board-meeting23oct2026.pdf") && verifiedPassages[id];
-  const passage = record.passage || verified?.passage;
-  const label = passage ? "Original passage" : record.kind === "issuer_filing" ? "Exact curated wording used by the verifier" : "Recorded evidence";
+  const label = record.passage ? "Original passage" : "Source data row";
   const content = el("evidence-content");
-  content.replaceChildren(node("p", id, "eyebrow"), title, node("p", label, "meta"),
-    node("blockquote", passage || record.excerpt || record.text),
-    node("p", [company, publisher, record.published, record.locator].filter(Boolean).join(" · ")));
-  if (verified) {
-    const original = node("a", "Verbatim excerpt · page " + verified.page);
-    original.href = record.url.split("#")[0] + "#page=" + verified.page;
-    content.append(original);
-  }
+  content.replaceChildren(title, node("p", label, "meta"), node("blockquote", record.passage || record.row),
+    node("p", [record.symbol, record.publisher, record.published, record.locator].filter(Boolean).join(" · ")));
   for (const [url, title] of [[record.url, "Open original source ↗"], [record.benchmark_url, "Open benchmark source ↗"]]) {
-    if (!url || !/^https:\/\//i.test(url)) continue;
+    if (!url || !(url.startsWith("https://") || url.startsWith("/api/"))) continue;
     const link = node("a", title);
     link.href = url;
     link.target = "_blank";
@@ -121,24 +106,8 @@ function chart() {
       const label = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(rows[dateIndex][0]));
       ctx.fillText(label, Math.min(canvas.clientWidth < 420 ? 965 : 1010, x(dateIndex) - 15), 448);
     }
-    ctx.save();
-    ctx.beginPath();
-    series[0].forEach((value, i) => ctx.lineTo(x(i), y(value)));
-    ctx.lineTo(right, bottom);
-    ctx.lineTo(left, bottom);
-    ctx.closePath();
-    ctx.clip();
-    const hatch = ctx.createLinearGradient(0, top, 0, bottom);
-    hatch.addColorStop(0, "rgba(80,80,80,.32)");
-    hatch.addColorStop(1, "rgba(80,80,80,0)");
-    ctx.strokeStyle = hatch;
-    ctx.lineWidth = 1.5;
-    for (let start = left - (bottom - top); start < right; start += 13) {
-      ctx.beginPath(); ctx.moveTo(start, bottom); ctx.lineTo(start + bottom - top, top); ctx.stroke();
-    }
-    ctx.restore();
     series.forEach((values, i) => {
-      ctx.strokeStyle = i ? "#262728" : "#858581";
+      ctx.strokeStyle = i ? "#717572" : "#274952";
       ctx.lineWidth = 3.1;
       ctx.setLineDash(i ? [11, 8] : []);
       ctx.beginPath();
@@ -169,27 +138,42 @@ function chart() {
     selected = Math.max(0, Math.min(rows.length - 1, selected + (event.key === "ArrowLeft" ? -1 : 1)));
     draw(selected);
   };
-  slot.replaceChildren(canvas, tooltip, legend);
+  const point = node("button", "Open selected close data", "source-button");
+  point.onclick = () => {
+    const [date, stock, index] = rows[selected];
+    openSource(point, "NSE daily closes", {
+      symbol, published: date, publisher: market.history_source,
+      locator: "Common completed session · stock close and index level",
+      row: `${date} | ${symbol} ₹${stock} | Nifty 50 ${index}`,
+      url: market.history_url, benchmark_url: market.benchmark_url,
+    });
+  };
+  slot.replaceChildren(canvas, tooltip, legend, point);
   draw();
 }
 function renderMarket() {
   const quote = market?.symbol_quote;
   const history = market?.history?.at(-1);
-  const usableQuote = quote?.symbol === symbol && Number.isFinite(quote.last_price) &&
-    Number.isFinite(Date.parse(quote.quote_timestamp_ist));
-  text("status", market ? (usableQuote ? market.cached ? "Cached" : market.market_hours_open === false ? "Market closed" :
-    market.is_delayed ? "Delayed" : "Provider quote" : history || active() ? "Historical" : "Unavailable") : "Loading");
-  text("observation", "Last market observation · " + (usableQuote ? stamp(quote.quote_timestamp_ist) :
-    history ? history[0] + " · NSE close (IST)" : active() ? baseline().as_of_date + " · NSE close (IST)" : "Unavailable"));
-  text("header-update", "Last update · " + (usableQuote ? stamp(quote.quote_timestamp_ist) :
-    history?.[0] || baseline()?.as_of_date || "Unavailable"));
-  text("provider", "Source · " + ((usableQuote ? market?.source : market?.history_source) || active()?.evaluation?.provider || "Unavailable"));
+  const usableQuote = market?.enabled && quote?.symbol === symbol && Number.isFinite(quote.last_price) &&
+    quote.last_price > 0 && Number.isFinite(Date.parse(quote.quote_timestamp_ist));
+  const status = usableQuote ? market.cached ? `Cached · ${market.delay_status}` : market.delay_status :
+    history ? "Historical daily close" : "Quote unavailable";
+  const observation = usableQuote ? stamp(quote.quote_timestamp_ist) : history ? history[0] + " · NSE close (IST)" : "Unavailable";
+  const provider = usableQuote ? market.source : market?.history_source;
+  text("status", market ? status : "Loading");
+  text("observation", "Last market observation · " + observation);
+  text("provider", "Source · " + (provider || "Unavailable"));
   if (el("quote")) {
     text("quote", usableQuote ? `₹${quote.last_price.toFixed(2)}` : history ? `₹${history[1].toFixed(2)}` : "—");
-    text("quote-reason", usableQuote ? (market.delay_status || "Provider observation") :
-      history ? "Historical daily close" + (market?.reason === "Quote provider unavailable." ? " · Live quote unavailable" : "") :
-        "Quote unavailable · " + (market?.reason || "No observation"));
-
+    text("quote-reason", market ? !usableQuote && market.reason || "" : "Loading market data…");
+    el("quote-reason").hidden = Boolean(usableQuote);
+    const source = el("quote-source");
+    source.hidden = !usableQuote && !history;
+    source.onclick = () => openSource(source, usableQuote ? "NSE minute bar" : "NSE daily close", {
+      symbol, publisher: provider, published: observation, locator: "Close",
+      row: `${symbol} | ${usableQuote ? quote.quote_timestamp_ist : history[0]} | ₹${usableQuote ? quote.last_price : history[1]}`,
+      url: usableQuote ? market.quote_url : market.history_url,
+    });
   }
   chart();
 }
@@ -206,52 +190,18 @@ function icon(name) {
   return item;
 }
 
-function heading(label, title, description) {
+function heading(title, description) {
   const header = node("header", null, "page-header");
   const copy = node("div");
-  copy.append(node("div", "Workspace / " + label, "breadcrumb"), node("h1", title), node("p", description));
-  const actions = node("div", null, "header-actions");
-  const updated = node("span", "Last update · " + (baseline()?.as_of_date || "Unavailable"), "meta");
-  updated.id = "header-update";
-  const exportButton = node("button", "Export ↗");
-  exportButton.id = "export";
-  exportButton.disabled = !active();
-  exportButton.onclick = exportJSON;
-  const run = node("button", "Run research", "primary");
-  run.onclick = async () => {
-    run.disabled = true;
-    run.textContent = "Refreshing…";
-    try {
-      market = await api.fetchLiveQuote(symbol);
-    } catch (error) { market = { history: [], reason: error.message }; }
-    renderMarket();
-    run.disabled = false;
-    run.textContent = "Run research";
-  };
-  run.title = "Refresh market observations for the frozen research";
-  actions.append(updated, exportButton, run);
-  header.append(copy, actions);
+  copy.append(node("h1", title), node("p", description));
+  header.append(copy);
   el("main").replaceChildren(header);
+  return header;
 }
-function panel(label, title, className = "") {
+function panel(title, className = "") {
   const section = node("section", null, "panel " + className);
-  section.append(node("div", label, "eyebrow"), node("h2", title));
+  section.append(node("h2", title));
   return section;
-}
-function kpiRow(items) {
-  const grid = node("section", null, "kpis");
-  grid.setAttribute("aria-label", "Key figures");
-  for (const [label, value, detail, pictogram, id] of items) {
-    const card = node("article", null, "kpi");
-    const body = node("div");
-    const metric = node("strong", value);
-    const supporting = node("small", detail);
-    if (id) { metric.id = id; supporting.id = id + "-reason"; }
-    body.append(node("div", label), metric, supporting);
-    card.append(body, icon(pictogram));
-    grid.append(card);
-  }
-  return grid;
 }
 function openMethodology() {
   const method = el("methodology");
@@ -261,155 +211,171 @@ function openMethodology() {
     method.querySelector("summary").focus({ preventScroll: true });
   }
 }
+function scores(title, metrics, coverage) {
+  const block = node("div", null, "score-block");
+  block.append(node("h3", title));
+  const table = node("table");
+  table.innerHTML = '<thead><tr><th scope="col">Model</th><th scope="col">Brier ↓</th><th scope="col">Labels</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table>';
+  for (const [name, row] of Object.entries(metrics)) {
+    const tr = table.querySelector("tbody").insertRow();
+    for (const item of [name, Number(row.brier).toFixed(6), row.rows, pct(coverage?.[name] ?? row.coverage)]) {
+      tr.insertCell().textContent = item;
+    }
+  }
+  block.append(table);
+  return block;
+}
 function research() {
   const current = active();
   const forecast = baseline();
-  const ev = current?.evaluation;
-  const evidence = Object.entries(current?.evidence || {});
-  const filings = evidence.filter(([, record]) => record.kind === "issuer_filing");
-  heading("Research", "Research overview", symbol + " · NSE equities");
-  el("main").append(kpiRow([
-    ["Latest quote", "—", "Loading quote…", "research", "quote"],
-    ["20-session forecast", forecast ? pct(forecast.probability) : "—", forecast ? forecast.target : "No validated forecast for this ticker.", "research"],
-    ["Paper cash", current ? pct(current.portfolio.cash_weight) : "—", forecast?.decision_state === "ABSTAIN_CASH" ? "Abstention gate" : current ? "Frozen allocation" : "Allocation unavailable", "portfolio"],
-    ["Evidence status", filings.length ? String(filings.length) + " verified" : "—", filings.length ? "Curated issuer records" : "No evidence available", "file"],
-  ]));
-
+  const header = heading("Research", symbol + " · NSE equities");
+  const refresh = node("button", "Refresh market data");
+  refresh.onclick = async () => {
+    refresh.disabled = true;
+    refresh.textContent = "Refreshing…";
+    await loadMarket();
+    refresh.textContent = "Refresh market data";
+    refresh.disabled = false;
+  };
+  header.append(refresh);
   const grid = node("div", null, "grid dashboard-mid");
-  grid.innerHTML = `<section class="panel chart-panel"><header class="card-head"><h2>Stock vs Nifty 50</h2>
+  grid.innerHTML = `<section class="panel chart-panel"><header class="card-head"><div><h2>Stock vs Nifty 50</h2>
+    <p class="market-price" id="quote">—</p><p id="quote-reason" class="meta">Loading quote…</p>
+    <button id="quote-source" class="source-button" hidden>Open quote source</button></div>
     <select id="chart-range" aria-label="Date range"><option value="20">20 sessions</option><option value="60" selected>60 sessions</option><option value="120">120 sessions</option></select></header>
     <p class="plot-legend"><span>Stock</span><span>Nifty 50</span><span>Start = 100</span></p><div id="chart"></div></section>`;
-  const sources = panel("", "Recent evidence", "evidence-panel");
-  const allRows = [...filings, ...evidence.filter(([, record]) => record.kind !== "issuer_filing")];
-  if (!allRows.length) sources.append(node("p", "No evidence available for this ticker."));
-  else {
-    const table = node("table", null, "evidence-table");
-    table.innerHTML = '<thead><tr><th scope="col">Title</th><th scope="col">Source</th><th scope="col">Date</th><th scope="col">Verdict</th></tr></thead><tbody></tbody>';
-    for (const [id, record] of allRows) {
-      const row = table.querySelector("tbody").insertRow();
-      const filing = record.kind === "issuer_filing";
-      const title = filing ? (id.endsWith("MARGIN") ? "Q2 operating margin" : "Q2 revenue") :
-        id.startsWith("PRICE-") ? id.slice(6) + "-session return" : "Holdout results";
-      const button = sourceButton(id, record, title);
-      button.setAttribute("aria-label", title + " · " + id);
-      row.insertCell().append(button);
-      row.insertCell().textContent = filing ? "Issuer filing" : id.startsWith("PRICE-") ? "Market data" : "Evaluation";
-      const dateCell = row.insertCell();
-      dateCell.textContent = record.published;
-      row.insertCell().append(node("span", filing ? "Verified" : "Historical", "tag"));
-      row.onclick = event => { if (event.target !== button) button.click(); };
-    }
-    sources.append(table);
-  }
-  grid.append(sources);
-  el("main").append(grid);
-
-  const cards = node("section", null, "research-cards");
-  cards.setAttribute("aria-label", "Research cases");
-  const args = current?.debate?.arguments || [];
-  for (const [title, match, empty, picture] of [
-    ["Bull case", /^Bull/i, "No bull case supplied.", "research"],
-    ["Bear case", /^Bear/i, "No bearish finding supplied.", "file"],
-    ["Risk check", /^(Skeptic|Risk)/i, "Risk evidence unavailable.", "judge"],
-    ["Desk verdict", null, current?.debate?.judge || "Judge synthesis unavailable.", "portfolio"],
-  ]) {
-    const argument = match && args.find(item => match.test(item.role));
-    const flatMargin = title === "Bear case" && !argument && args.find(item => /^Analyst/i.test(item.role));
-    const card = node("article", null, "panel case-card");
-    const illustration = node("div", null, "document-illustration");
-    illustration.append(icon(picture));
-    card.append(illustration, node("h2", title), node("p", argument?.claim || empty));
-    if (flatMargin) card.append(node("p", flatMargin.claim, "meta"));
-    const citation = argument || flatMargin;
-    if (citation) card.append(sourceButton(citation.evidence_id, current.evidence[citation.evidence_id], "View evidence ↗"));
-    else {
-      const action = node("a", "Open Judge Mode ↗");
-      action.href = deskURL("judge");
-      card.append(action);
-    }
-    cards.append(card);
-  }
-  el("main").append(cards);
-
-  const disclosure = panel("Frozen baseline", "Forecast and exclusions", "forecast-detail");
+  const verdict = panel("Desk verdict", "verdict");
+  const snapshotSource = forecast ? {
+    symbol, publisher: "Strata research", published: forecast.as_of_date, url: "/api/export",
+    locator: "forecast, portfolio and evaluation",
+    row: `${forecast.as_of_date} | ${symbol} | Probability ${forecast.probability} | Horizon ${current.evaluation.horizon_sessions} sessions | Model ${forecast.model}`,
+  } : null;
   if (forecast) {
-    disclosure.append(node("p", `${symbol} · ${forecast.target} · ${forecast.as_of_date} · ${ev.horizon_sessions} trading sessions`),
-      node("p", `${forecast.model} · ${forecast.version || current.version}`, "meta"), node("p", forecast.uncertainty_note),
-      node("h3", "What would change the conclusion?"),
-      node("p", "A candidate must clear the validation and held-out promotion checks."));
-  } else disclosure.append(node("p", snapshotError || "No validated forecast for this ticker."));
-  disclosure.append(node("h3", "Excluded items"), node("p", excluded?.reason || "No excluded claims in this session."));
-  if (excluded) disclosure.append(node("blockquote", excluded.text));
-  el("main").append(disclosure);
+    const ev = current.evaluation;
+    verdict.append(
+      node("div", pct(forecast.probability), "big"),
+      node("p", `${symbol} · ${ev.horizon_sessions} trading sessions · as of ${forecast.as_of_date}`),
+      node("p", "Probability of outperforming Nifty 50", "meta"),
+      node("h3", "What we know"),
+      node("p", forecast.decision_state === "ABSTAIN_CASH"
+        ? "The forecast is neutral. The desk is holding paper cash."
+        : "The desk sized a paper position under its risk limits."),
+      node("h3", "What we ruled out"),
+      node("p", "The tested candidate failed the promotion gates. Issuer disclosures are context for the verdict."),
+      node("h3", "What would change the call"),
+      node("p", "A forecasting signal that clears a dated, held-out evaluation."),
+      sourceButton("Frozen forecast", snapshotSource, "Open forecast source"));
+  } else verdict.append(node("p", snapshotError || "No validated forecast for this ticker."));
+  const sourceList = node("div", null, "actions");
+  for (const [id, record] of Object.entries(sources)) sourceList.append(sourceButton(id, record));
+  verdict.append(node("h3", "Approved issuer sources"),
+    sourceList.childElementCount ? sourceList : node("p", sourceError || "No evidence available for this ticker."));
+  const action = node("a", "Review a claim in Judge Mode");
+  action.href = deskURL("judge");
+  verdict.append(action);
+  grid.append(verdict);
+  el("main").append(grid);
 
   const method = node("details", null, "panel method");
   method.id = "methodology";
-  method.append(node("summary", "Forecast methodology and scores"));
-  if (ev) {
-    method.append(node("p", `Historical holdout · ${ev.test_from || "Start unavailable"} through ${ev.test_through_label_date || "End unavailable"} (last label date). ${ev.price_field || ""}`));
-    const wrap = node("div", null, "table-wrap");
-    wrap.innerHTML = '<table><thead><tr><th scope="col">Model</th><th scope="col">Brier ↓</th><th scope="col">Sample size</th><th scope="col">Coverage</th></tr></thead><tbody></tbody></table>';
-    for (const [name, metric] of Object.entries(ev.test || {})) {
-      const row = wrap.querySelector("tbody").insertRow();
-      for (const value of [name, metric.brier, metric.rows, pct(metric.coverage)]) row.insertCell().textContent = value;
-    }
-    method.append(wrap);
-  } else method.append(node("p", "Evaluation unavailable."));
+  method.append(node("summary", "Methodology and evaluation"));
+  if (current) {
+    const ev = current.evaluation;
+    method.append(node("p", `Snapshot holdout · ${ev.test_from} to ${ev.test_through_label_date} (last label date). ${ev.price_field}.`),
+      scores("Snapshot evaluation", ev.test), sourceButton("Snapshot score", {
+        symbol, published: ev.test_through_label_date, publisher: "Strata research", locator: "evaluation.test",
+        url: "/api/export",
+        row: JSON.stringify(ev.test[ev.selected_model]),
+      }, "Open frozen evaluation row"));
+    const diagnostic = node("div");
+    const report = node("a", "Published evaluation and protocol");
+    report.href = "https://github.com/wolf1276/promptwaves-evidence-desk/blob/main/PIT_EVALUATION.md";
+    method.append(diagnostic, report);
+    method.addEventListener("toggle", async () => {
+      if (!method.open || diagnostic.hasChildNodes()) return;
+      diagnostic.append(node("p", "Loading point-in-time evaluation…"));
+      try {
+        const outer = await api.fetchEvaluation();
+        const metrics = {
+          "Neutral baseline": outer.overall_metrics.current_strata_coin_flip,
+          "Logistic candidate": outer.overall_metrics.selected_candidate,
+        };
+        diagnostic.replaceChildren(node("p", `Point-in-time outer window · ${outer.outer_date_range.join(" to ")} · ${outer.unique_forecast_dates} forecast dates. The candidate failed all four promotion gates. The training-window selection overlaps this evaluation.`),
+          scores("Point-in-time evaluation", metrics, {
+            "Neutral baseline": 0, "Logistic candidate": outer.selective_abstention_separate.find(row => row.tau === .02)?.coverage,
+          }));
+      } catch (error) { diagnostic.replaceChildren(node("p", "Evaluation unavailable · " + error.message)); }
+    });
+  } else method.append(node("p", "No model evaluation for this ticker."));
   el("main").append(method);
   el("chart-range").value = chartRange;
   el("chart-range").onchange = event => { chartRange = Number(event.target.value); chart(); };
+  chart();
 }
 function loadScenarios(target, data) {
-  if (!data?.macro_replay) {
-    target.append(node("p", "Cited stress replay unavailable."));
-    return;
-  }
-  const scenario = data.macro_replay;
+  const scenario = data?.macro_replay;
+  if (!scenario) { target.append(node("p", "Cited stress replay unavailable.")); return; }
+  const stress = scenario.scenarios.find(row => row.assumed_stock_return === -.05);
   target.append(node("p", scenario.source.text), sourceButton(scenario.source_id, scenario.source, "Open policy source"),
-    node("p", "Illustrative stress only · assumes isolated stock moves. No rate-to-equity forecast or measured portfolio performance."));
-  const table = node("table");
-  table.innerHTML = '<thead><tr><th scope="col">Assumed stock move</th><th scope="col">Current paper effect</th><th scope="col">At hypothetical 10% exposure</th></tr></thead><tbody></tbody>';
-  for (const row of scenario.scenarios) {
-    const tr = node("tr");
-    for (const value of [row.assumed_stock_return, row.current_paper_return, row.example_10pct_exposure_return]) tr.append(node("td", pct(value)));
-    table.querySelector("tbody").append(tr);
-  }
-  target.append(table);
+    node("p", `Scenario assumption · ${pct(stress.assumed_stock_return)} isolated stock move.`),
+    node("p", `Paper impact · ${pct(stress.current_paper_return)} at frozen exposure · ${pct(stress.example_10pct_exposure_return)} at hypothetical 10% exposure.`),
+    node("p", "Illustrative stress only. The stock move is an assumption independent of the policy rate change.", "meta"));
 }
 function drawReview(data) {
   const result = el("result");
-  const accepted = Boolean(data.source);
-  const same = data.before_sha256 === active().snapshot_sha256 && data.before_sha256 === data.after_sha256;
-  result.replaceChildren(node("p", accepted ? "Verified" : "Unverified · Excluded", "tag"), node("h3", data.decision), node("p", data.reason));
+  result.replaceChildren(node("p", data.decision, "tag"), node("p", data.reason));
   if (data.source) result.append(sourceButton(data.source.id, data.source, "Open matched source"));
-  result.append(node("h3", "Before / after"),
-    node("p", `Forecast · ${pct(baseline().probability)} → ${pct(data.forecast.probability)}`),
-    node("p", `Paper exposure · ${pct(active().portfolio.company_weight)} → ${pct(data.portfolio.company_weight)}`),
-    node("p", same ? "Δ 0 · Frozen baseline unchanged" : "Baseline signature changed", "meta"),
-    node("div", `Submitted → Checked → ${accepted ? "Accepted" : "Excluded"} → Result`, "timeline"));
+  if (!data.admitted) result.append(node("p", "Excluded before analysis."));
+  if (data.forecast) {
+    const same = data.before_sha256 === active()?.snapshot_sha256 && data.before_sha256 === data.after_sha256;
+    result.append(node("h3", "Before / after"),
+      node("p", `Forecast · ${pct(baseline().probability)} → ${pct(data.forecast.probability)}`),
+      node("p", `Paper exposure · ${pct(data.before_exposure)} → ${pct(data.after_exposure)}`),
+      node("p", `Paper cash · ${pct(active().portfolio.cash_weight)} → ${pct(data.portfolio.cash_weight)}`),
+      node("p", same ? "Frozen baseline unchanged" : "Baseline fingerprint mismatch", "meta"));
+  } else result.append(node("p", "No validated forecast or paper allocation for this ticker."));
   if (data.macro_replay) loadScenarios(result, data);
+  if (data.analysis) {
+    const analysis = data.analysis;
+    result.append(node("h3", analysis.mode), node("p", analysis.added_source ? "New source admitted to this review." : "Source already in the frozen research record."), node("p", analysis.judgment));
+    const perspectives = node("details");
+    perspectives.append(node("summary", "Bull, Bear and Risk interpretations"));
+    for (const role of analysis.roles) {
+      const block = node("section");
+      block.append(node("h3", role.role));
+      if (role.interpretation) block.append(node("p", role.interpretation));
+      for (const item of role.arguments) {
+        block.append(node("p", item.interpretation), sourceButton(item.evidence_id, analysis.sources[item.evidence_id]));
+      }
+      perspectives.append(block);
+    }
+    if (analysis.risk_checks) {
+      const checks = analysis.risk_checks;
+      perspectives.append(node("p", `Rechecked paper exposure ${pct(analysis.checked_paper_weight)}. Position cap ${checks.position_cap ? "passed" : "failed"}, sector cap ${checks.sector_cap ? "passed" : "failed"}. Trailing drawdown rule ${checks.drawdown_halving_triggered ? "triggered" : "inactive"}.`));
+    }
+    result.append(perspectives);
+  }
 }
 function judge() {
-  heading("Curated record review", "Judge Mode", "Compare a new item against the current research. The verifier checks the source ID and exact recorded wording.");
+  heading("Judge Mode", symbol + " · Check a headline or excerpt against dated issuer sources.");
   const grid = node("div", null, "grid");
-  grid.innerHTML = `<section class="panel"><div class="eyebrow">Review input</div><h2>Challenge a claim</h2><div id="presets" class="actions"></div>
+  grid.innerHTML = `<section class="panel"><h2>Challenge a claim</h2><div id="presets" class="actions"></div>
     <form id="review"><label for="claim">Headline or passage</label><textarea id="claim" maxlength="4000" required placeholder="Paste a headline or passage…"></textarea>
-    <label for="reference">Source ID / reference (optional)</label><input id="reference" maxlength="80" placeholder="e.g. INFY-Q2-REVENUE">
+    <label for="reference">Source ID or approved URL (optional)</label><input id="reference" maxlength="500" placeholder="e.g. INFY-Q2-REVENUE">
     <button class="primary" id="submit">Review &amp; rerun</button></form>
-    <p class="meta">Use a known source ID for a match. The button reruns the curated review. Unsafe document inspection and external URL fetching are unavailable.</p></section>
-    <section class="panel"><div class="eyebrow">Review output</div><h2>Verdict</h2><div id="result" role="status" aria-live="polite"></div></section>`;
+    <p class="meta">Use complete wording from an approved source. A missing match leaves the claim unverified.</p></section>
+    <section class="panel"><h2>Verdict</h2><div id="result" role="status" aria-live="polite"></div></section>`;
   el("main").append(grid);
-  text("result", active() ? "Submit a claim to see its outcome and the before / after comparison." :
-    snapshotError || "No validated forecast for this ticker. Review unavailable.");
-  el("submit").disabled = !active();
-  const filing = active() && model.pickPrimaryFiling(active());
+  text("result", snapshotError || "Submit a claim to see the evidence decision.");
+  el("submit").disabled = Boolean(snapshotError);
+  const filing = Object.values(sources).find(record => Object.hasOwn(active()?.evidence || {}, record.id)) ||
+    Object.values(sources)[0];
   for (const [label, item] of [
-    ["Try a cited filing", filing],
-    ["Try an altered claim", filing && { ...filing, text: model.buildTamperedClaim(filing.text) }],
-    ["Replay cited rate decision", active() && replay],
+    ["Try a cited filing", filing && { text: filing.excerpt, source_id: filing.id }],
+    ["Replay cited rate decision", replay],
   ]) {
+    if (!item) continue;
     const button = node("button", label);
-    button.disabled = !item;
     button.onclick = () => {
       el("claim").value = item.text;
       el("reference").value = item.source_id;
@@ -422,74 +388,75 @@ function judge() {
     const claim = el("claim").value;
     if (!claim.trim()) { text("result", "Enter a non-empty headline or passage."); return; }
     const button = el("submit");
+    if (button.disabled) return;
     button.disabled = true;
-    text("result", "Submitted → checking curated records…");
+    text("result", "Checking approved records…");
     try {
-      reviewResult = await api.submitClaimReview({ text: claim, source_id: el("reference").value });
-      if (!reviewResult.source) {
-        excluded = { decision: reviewResult.decision, reason: reviewResult.reason, text: claim };
-        try {
-          sessionStorage.setItem("strata-excluded-" + active().snapshot_sha256, JSON.stringify(excluded));
-        } catch (_) {}
+      const data = await api.submitClaimReview({ symbol, text: claim, source_id: el("reference").value });
+      if (data.symbol !== symbol) throw new Error("Review ticker mismatch.");
+      const { decision, reason, admitted, source, analysis, analysis_sha256, before_sha256, after_sha256,
+        before_exposure, after_exposure } = data;
+      if (!data.macro_replay) {
+        decisions[admitted ? "accepted" : "excluded"] = { reviewed_at: new Date().toISOString(),
+          decision, reason, admitted, source, analysis, analysis_sha256, before_sha256, after_sha256,
+          before_exposure, after_exposure };
+        try { sessionStorage.setItem(reviewKey(), JSON.stringify(decisions)); } catch (_) {}
       }
-      drawReview(reviewResult);
+      drawReview(data);
       if (matchMedia("(max-width: 760px)").matches) el("result").scrollIntoView({ block: "start" });
     } catch (error) {
       text("result", "Review unavailable · " + error.message);
     } finally { button.disabled = false; }
   };
 }
-function portfolio() {
-  heading("Paper simulation", "Paper portfolio", "Inspect the frozen allocation, its risk checks, and a separate stress scenario.");
+async function portfolio() {
+  const header = heading("Paper portfolio", symbol + " · Frozen research allocation");
   const current = active();
-  if (!current) { el("main").append(node("p", snapshotError || "Portfolio unavailable for this ticker.", "reason")); return; }
+  if (!current) { el("main").append(node("p", snapshotError || "No validated forecast or portfolio for this ticker.")); return; }
   const p = current.portfolio;
-  el("main").append(kpiRow([
-    ["Paper cash", pct(p.cash_weight), "Frozen allocation", "portfolio"],
-    ["Equity exposure", pct(p.company_weight), symbol, "research"],
-    ["Risk gate", p.company_weight === 0 ? "Abstain" : "Allocated", "Paper portfolio", "judge"],
-    ["Position cap", pct(p.position_cap), "Configured maximum", "file"],
-  ]));
-  const grid = node("div", null, "grid");
-  const allocation = panel("Frozen allocation", "Allocation breakdown");
-  allocation.append(node("div", pct(p.cash_weight) + " cash", "big"), node("p", pct(p.company_weight) + " equity exposure · " + symbol),
-    node("strong", p.company_weight === 0 ? "No positions met the promotion gate" : "Paper equity position"),
-    node("p", baseline().uncertainty_note));
-  const meter = node("meter");
-  meter.value = p.cash_weight;
-  meter.setAttribute("aria-label", "Cash allocation");
-  const positions = node("table");
-  positions.innerHTML = '<thead><tr><th scope="col">Position</th><th scope="col">Paper weight</th></tr></thead><tbody></tbody>';
-  const row = positions.querySelector("tbody").insertRow();
-  row.insertCell().textContent = p.company_weight === 0 ? "No open paper positions" : symbol;
-  row.insertCell().textContent = pct(p.company_weight);
-  allocation.append(meter, node("h3", "Positions"), positions);
-  const risk = panel("Configured controls", "Risk limits and checks");
-  risk.append(node("p", `Position cap · ${pct(p.position_cap)}`), node("p", `Sector cap · ${pct(p.sector_cap)}`),
-    node("p", `Underlying 60-session drawdown · ${pct(p.underlying_60_session_drawdown)}`), node("p", p.risk_rule),
-    node("p", "Measured strategy Sharpe, drawdown and performance curve unavailable.", "meta"));
-  const stress = panel("Scenario · separate from baseline", "Cited rate decision stress replay");
-  stress.id = "stress";
-  const audit = panel("Run provenance", "Method and export");
-  const fingerprint = node("p", current.snapshot_sha256, "meta fingerprint");
   const exportButton = node("button", "Download forecast + portfolio JSON", "primary");
   exportButton.onclick = exportJSON;
-  audit.append(node("p", `${current.version} · ${baseline().model} · ${baseline().as_of_date}`), node("p", current.evaluation.provider),
-    node("p", "Run ID · SHA-256", "meta"), fingerprint, exportButton);
-  grid.append(allocation, risk, stress, audit);
-  el("main").append(grid);
-  const original = node("p", replay ? "Loading stress replay…" : "Cited stress replay unavailable.");
-  stress.append(original);
-  if (replay) api.submitClaimReview({ source_id: replay.source_id, text: replay.text }).then(data => {
-    reviewResult = data;
-    original.remove();
-    loadScenarios(stress, data);
-  }).catch(() => { original.textContent = "Cited stress replay unavailable."; });
+  header.append(exportButton);
+  const grid = node("div", null, "grid");
+  const allocation = panel("Cash and positions");
+  allocation.append(node("p", pct(p.cash_weight) + " paper cash", "big"),
+    node("p", pct(p.company_weight) + " equity exposure"), node("p", baseline().uncertainty_note));
+  if (p.company_weight) {
+    const row = node("p", `${symbol} · ${pct(p.company_weight)} paper weight`);
+    allocation.append(row);
+  } else allocation.append(node("p", "No open paper positions."));
+  const risk = panel("Risk limits");
+  risk.append(node("p", `Position cap · ${pct(p.position_cap)}`), node("p", `Sector cap · ${pct(p.sector_cap)}`),
+    node("p", `Underlying 60-session drawdown · ${pct(p.underlying_60_session_drawdown)}`), node("p", p.risk_rule),
+    node("p", "Strategy Sharpe and strategy drawdown have not been measured.", "meta"),
+    sourceButton("Frozen paper portfolio", {
+      symbol, published: baseline().as_of_date, publisher: "Strata research", locator: "portfolio",
+      url: "/api/export",
+      row: `${symbol} | Weight ${p.company_weight} | Cash ${p.cash_weight} | Position cap ${p.position_cap} | Sector cap ${p.sector_cap} | Underlying drawdown ${p.underlying_60_session_drawdown}`,
+    }, "Open allocation and risk source"));
+  grid.append(allocation, risk);
+  const stress = panel("RBI policy replay · hypothetical stress");
+  stress.id = "stress";
+  el("main").append(grid, stress);
+  if (replay) {
+    exportButton.disabled = true;
+    const progress = node("p", "Loading stress replay…");
+    stress.append(progress);
+    try { stressResult = await api.submitClaimReview({ symbol, source_id: replay.source_id, text: replay.text }); }
+    catch (_) {} finally { progress.remove(); exportButton.disabled = false; }
+  }
+  loadScenarios(stress, stressResult);
 }
 function exportJSON() {
   if (!active()) return;
-  const artifact = { symbol, baseline: active(), market_observation: market || null,
-    scenario: reviewResult?.macro_replay || null };
+  const observation = market && { ...market };
+  if (observation) {
+    observation.latest_aligned_close = observation.history?.at(-1) || null;
+    delete observation.history;
+  }
+  const artifact = { symbol, exported_at: new Date().toISOString(), baseline: active(),
+    source_records: sources, market_observation: observation || null, evidence_reviews: decisions,
+    scenario: stressResult?.macro_replay || null };
   const url = URL.createObjectURL(new Blob([JSON.stringify(artifact, null, 2)], { type: "application/json" }));
   const link = node("a");
   link.href = url;
@@ -497,10 +464,16 @@ function exportJSON() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+const reviewKey = () => `strata-reviews-${symbol}-${active()?.snapshot_sha256 || "research-only"}`;
+async function loadMarket() {
+  try { market = await api.fetchLiveQuote(symbol); }
+  catch (error) { market = { reason: error.message, history: [] }; }
+  renderMarket();
+}
 el("symbol").value = symbol;
 window.addEventListener("pageshow", () => setTimeout(() => { el("symbol").value = symbol; }, 0));
 el("symbol").addEventListener("change", event => {
-  symbol = event.target.value.trim().toUpperCase();
+  symbol = ticker(event.target.value);
   location.assign(deskURL(view));
 });
 for (const link of document.querySelectorAll("[data-view]")) {
@@ -516,10 +489,9 @@ el("method-link").onclick = event => {
   }
 };
 async function init() {
-  const marketRequest = api.fetchLiveQuote(symbol).catch(error => ({ reason: error.message, history: [] }));
   try {
     const data = await api.fetchSnapshot();
-    if (data.data_mode !== "provider_daily_close") throw new Error("Historical research snapshot unavailable. Offline fixtures are excluded from this desk.");
+    if (data.data_mode !== "provider_daily_close") throw new Error("Historical research snapshot unavailable.");
     snapshot = data;
     if (!params.has("symbol") && snapshot.symbol !== symbol) {
       symbol = snapshot.symbol;
@@ -532,22 +504,22 @@ async function init() {
     option.value = ticker;
     el("symbols").append(option);
   }
+  el("method-link").href = deskURL("research") + "#methodology";
   if (!symbols.includes(symbol) && !active()) {
-    heading("NSE equity research", "Unsupported ticker", "Choose a supported symbol from the company selector.");
+    heading("Unsupported ticker", "Choose a supported symbol from the company selector.");
     text("status", "Unavailable");
     return;
   }
-  if (active()) {
-    try { excluded = JSON.parse(sessionStorage.getItem("strata-excluded-" + active().snapshot_sha256)); } catch (_) {}
-    try { replay = await api.fetchRbiReplay(); } catch (_) {}
-  }
-  ({ research, judge, portfolio })[view]();
-  market = await marketRequest;
-  if (market.symbol && market.symbol !== symbol) {
-    market = await api.fetchLiveQuote(symbol).catch(error => ({ reason: error.message, history: [] }));
-  }
+  try { Object.assign(decisions, JSON.parse(sessionStorage.getItem(reviewKey()))); } catch (_) {}
+  const marketRequest = loadMarket();
+  const evidenceRequest = api.fetchEvidence(symbol).then(data => {
+    if (data.symbol === symbol) sources = data.sources;
+  }).catch(error => { sourceError = "Sources unavailable · " + error.message; });
+  const replayRequest = active() && view !== "research" ? api.fetchRbiReplay().then(data => { replay = data; }).catch(() => {}) : null;
+  await Promise.all([evidenceRequest, replayRequest]);
+  await ({ research, judge, portfolio })[view]();
+  await marketRequest;
   renderMarket();
-  el("method-link").href = deskURL("research") + "#methodology";
   if (location.hash === "#methodology") openMethodology();
 }
 init();

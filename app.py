@@ -5,9 +5,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from market_view import quote_view
+from market import SYMBOLS
+from judge import approved_sources, review_evidence
 from desk import baseline, review, FIXTURE_SHOCKS
-from filings import review_filing
-from shock_replay import available, replay
+from shock_replay import available
 
 ACTIVE = None
 
@@ -39,6 +40,13 @@ class App(BaseHTTPRequestHandler):
         if parsed.path == "/api/live-quote":
             symbol = parse_qs(parsed.query).get("symbol", [(ACTIVE or {}).get("symbol", "INFY.NS")])[0]
             return self.send(*quote_view(symbol, ACTIVE))
+        if parsed.path == "/api/evidence":
+            symbol = parse_qs(parsed.query).get("symbol", [(ACTIVE or {}).get("symbol", "INFY.NS")])[0]
+            if symbol not in SYMBOLS and symbol != (ACTIVE or {}).get("symbol"):
+                return self.send(404, {"error": "Unsupported ticker"})
+            return self.send(200, {"symbol": symbol, "sources": approved_sources(symbol)})
+        if parsed.path == "/api/evaluation":
+            return self.send(200, (HERE / "research/pit/outer_evaluation.json").read_bytes())
         assets = {
             "/": ("landing.html", "text/html"),
             "/desk": ("index.html", "text/html"),
@@ -67,7 +75,7 @@ class App(BaseHTTPRequestHandler):
                 return self.send(413,{"error":"Body too large or empty"})
             item=json.loads(self.rfile.read(n))
             if ACTIVE is not None:
-                return self.send(200,replay(ACTIVE,item) or review_filing(ACTIVE,item))
+                return self.send(200,review_evidence(ACTIVE,item))
             return self.send(200,review(item))
         except (ValueError, UnicodeError):
             return self.send(400,{"error":"Provide valid JSON containing non-empty text and an optional source ID."})

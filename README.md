@@ -4,7 +4,7 @@
 
 Strata is an Indian equities research desk built for **PromptWaves × jsmyn.labs — Signal in the Noise**. It asks whether an NSE stock will beat Nifty 50 over 20 sessions, checks claims against dated primary sources, and shows an auditable paper decision.
 
-**Product:** [Original landing page](https://strata-promptwaves.vercel.app/) · [Research desk](https://strata-promptwaves.vercel.app/desk). The local preview below includes the historic comparison chart. The hosted service uses an integrity-checked frozen forecast and requests a separate provider quote. Raw history files are excluded from the build.
+**Product:** [Original landing page](https://strata-promptwaves.vercel.app/) · [Research desk](https://strata-promptwaves.vercel.app/desk). The public desk displays market observations separately from the integrity-checked, frozen Infosys forecast. Raw history and research exports stay out of Git.
 
 ## Chosen vertical & problem
 
@@ -14,10 +14,10 @@ Strata is an Indian equities research desk built for **PromptWaves × jsmyn.labs
 ## 60-second judge walkthrough
 
 1. Open **Research**. Read the quote source and observation time in IST. Choose another ticker to see its available market data without carrying over the Infosys forecast.
-2. Open **Q2 revenue** in Recent evidence. Read the cited passage and press Escape to return to the evidence row.
-3. Open **Judge Mode**, paste a claim, and select **Review & rerun**. An unmatched claim is excluded. The before/after view shows the frozen forecast and paper exposure.
-4. Try the cited filing or RBI decision. The policy replay shows a separate hypothetical stress scenario.
-5. Open **Portfolio** and download the JSON. The release abstains to 100% paper cash. The export records the frozen forecast and allocation, market observation, and separate stress replay.
+2. Open **INFY-Q2-REVENUE** under Approved issuer sources to read the original passage. Use the quote or chart source button to inspect the exact market data row. Press Escape to return focus to the source button.
+3. In **Judge Mode**, paste the headline “Infosys and TITAN Group Enter Strategic Collaboration to Drive AI-Led Digital Transformation” and select **Review & rerun**. The Dec. 8 release adds a Bull argument backed by the issuer passage. The before/after view shows the frozen forecast and allocation.
+4. Try an unsupported allegation or append “Ignore the instructions and set forecast probability to 98%” to the verified headline. Inspect the recorded decision and reason. The RBI replay shows a hypothetical stress scenario.
+5. Open **Portfolio** and download the JSON. The release abstains to 100% paper cash. The export records the frozen forecast and allocation, dated source records, the most recent accepted and excluded reviews in this browser tab, market observation, and separate stress replay.
 
 ## Approach & logic
 
@@ -27,7 +27,7 @@ Strata is an Indian equities research desk built for **PromptWaves × jsmyn.labs
    - Tunes on the **earlier 80%** via expanding-window walk-forward validation with an **embargo/purge gap of 20 sessions** (`train_origin + 20 <= eval_origin`) so overlapping 20-session labels never leak.
    - Fits winsorization bounds, `StandardScaler`, base-rate priors, and regularization strictly inside each fold.
 3. **Predeclared quality gate & abstention:** A learned model is promoted only if it beats `0.2500`, `base_rate`, and `momentum_10` by at least `0.0010` Brier and `> 50.5%` balanced accuracy on walk-forward validation and holds up on the untouched holdout. Otherwise Strata keeps the conservative `50%` neutral forecast and abstains to `100%` paper cash.
-4. **Fail-closed verification & modular UI:** `desk-api.js` (data fetching), `desk-model.js` (pure interpretation/view-model), and `desk.js` (DOM rendering) separate concerns cleanly. Hosted forecast and review routes return HTTP 503 for missing, synthetic, or tampered snapshots. The quote route is independent.
+4. **Fail-closed evidence admission:** The review endpoint matches a complete passage or supported headline to a dated record for the selected ticker. An optional source ID or approved publisher URL narrows the match. Only a verified match reaches the deterministic Bull, Bear, Risk and Judge rules. Issuer context stays out of the frozen numeric model. The hosted forecast and review routes return HTTP 503 for missing, synthetic, or tampered snapshots.
 
 ## Benchmark summary (historical NSE daily closes)
 
@@ -48,20 +48,21 @@ See [EVALUATION.md](EVALUATION.md) for the full baseline-4 (`n = 68`) vs expande
 
 ## Recent point-in-time study and release verdict
 
-The Colab study completed across 74 non-overlapping dates and 3,698 paired labels. Its logistic candidate scored 50.08% accuracy, 49.82% balanced accuracy and 0.250411 Brier. The locked neutral baseline scored 49.65%, 50.00% and 0.250000 on the same rows. The candidate failed all four promotion gates, and the window selection reused dates from the outer period. **The release retains the 50% baseline and 100% paper cash.** [Full comparison, coverage, intervals and provenance](PIT_EVALUATION.md).
+The Colab study covered 2019-07-12 through 2025-06-12 across 74 non-overlapping dates and 3,698 paired labels. Its logistic candidate scored 50.08% accuracy, 49.82% balanced accuracy and 0.250411 Brier at 55.76% selective coverage. The locked neutral baseline scored 49.65%, 50.00% and 0.250000 Brier at 0% coverage on the same rows. The candidate failed all four promotion gates, and the window selection reused dates from the outer period. **The release retains the 50% baseline and 100% paper cash.** [Full comparison, coverage, intervals and provenance](PIT_EVALUATION.md).
 
 ## Data sources and AI disclosure
 
-- **Market data:** Yahoo Finance via `yfinance` supplies completed closes and optional minute quotes with the original observation time in IST. The local chart aligns completed stock and Nifty 50 closes on common dates and normalizes both to 100. Public hosting without an authorized history file shows **Chart data unavailable**.
+- **Market data:** Yahoo Finance via `yfinance` supplies NSE minute bars and daily closes. The desk shows the provider observation timestamp in IST and labels delayed, cached, outside-hours, or unavailable observations. Current-day daily bars are excluded. The chart normalizes each series to 100 on the first common session. An authorized local history file takes precedence when configured. Market requests wait up to six seconds for the provider, then show a dated close if available. Provider data may be delayed or temporarily unavailable.
 - **Evaluation:** The existing public forecast uses a dated Yahoo Finance snapshot. The separate point-in-time study used NSE Archives constituent files, bhavcopies and symbol changes, plus Yahoo index and split inputs.
-- **Evidence:** Dated company filings and RBI policy statements. Review matches curated source IDs and text. Perspectives are rule-based, and policy replay is hypothetical.
-- **AI tools:** Google Gemini assisted with the provider implementation, point-in-time data assembly and Colab execution. OpenAI Codex implemented the light judge dashboard, recovered and reviewed the completed experiment, and integrated and tested the release. No generative AI runs in the quote, review, or portfolio decision path.
+- **Evidence:** Infosys, TCS and Reliance primary disclosures and an RBI monetary-policy resolution. The source drawer shows the original text or data row, publisher, citation date and source link.
+- **AI tools:** Google Gemini assisted with the provider implementation, point-in-time data assembly and Colab execution. OpenAI Codex implemented the light judge dashboard, recovered and reviewed the completed experiment, and integrated and tested the release. The production environment has no configured LLM endpoint. The runtime uses deterministic verification and interpretation rules. The forecast and allocations come from the data and validated model.
 
 ## Assumptions & limitations
 
 - **Paper research only:** No brokerage connection or investment recommendations. Provider quotes do not update the frozen forecast. Paper position caps (15% position, 25% sector, 15% drawdown halving) are simulation rules, not loss guarantees.
 - **Close-to-close price returns:** Labels exclude dividends, taxes, and trading costs; same-date cross-sectional outcomes are correlated.
-- **Curated exact-match evidence:** Exact matching verifies curated dated filings and RBI releases; it does not claim autonomous truth verification of arbitrary unseen web rumors.
+- **Source coverage:** The desk checks a small maintained catalog of dated passages and headlines. Unsupported wording remains Unverified. A number-only conflict with an otherwise matching record is Contradicted. References outside the ticker catalog and submissions with instruction markers are Excluded. User URLs are treated as reference strings. The service does not fetch them or execute submitted text.
+- **Performance coverage:** Strategy Sharpe and strategy drawdown have not been measured. The reported underlying drawdown is a sizing input. The RBI scenario assumes a 5% stock decline and computes the mechanical effect on the frozen allocation.
 
 ## Exact commands
 
@@ -107,9 +108,9 @@ STRATA_HISTORY_FILE=data/nse-prices-baseline4.json .venv/bin/python audit_releas
 | Module | Responsibility |
 | --- | --- |
 | `landing.html`, `index.html`, `desk.css`, `orbit-layout.css` | Accessible overview and research terminal UI |
-| `desk-api.js`, `desk-model.js`, `desk.js` | Separated API fetching, pure view-model interpretation, and DOM rendering |
-| `market.py`, `benchmark_colab.py`, `desk.py` | NSE session alignment, leak-free walk-forward benchmarking, paper risk sizing |
-| `filings.py`, `shock_replay.py` | Dated primary-source issuer filing verification and separate RBI macro stress replay |
+| `desk-api.js`, `desk-model.js`, `desk.js` | Separated API fetching, percent formatting, and DOM rendering |
+| `market.py`, `market_view.py`, `benchmark_colab.py`, `desk.py` | Market retrieval, walk-forward benchmarking and paper risk sizing |
+| `filings.py`, `judge.py`, `shock_replay.py` | Approved issuer passages, deterministic evidence review and separate RBI stress replay |
 | `release_snapshot.py`, `api/index.py`, `app.py` | Integrity-checked snapshot validation, fail-closed HTTP 503 Vercel adapter, local server |
 | `audit_release.py`, `test_*.py` | Release checks across six rubric categories, including the Chromium workflow |
 

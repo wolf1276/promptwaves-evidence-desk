@@ -2,7 +2,7 @@
 /* Data-fetching layer for Strata research desk. */
 (function (root) {
   async function requestJson(path, options) {
-    const response = await fetch(path, options);
+    const response = await fetch(path, { signal: AbortSignal.timeout(10000), ...options });
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || "Request failed");
@@ -13,7 +13,8 @@
   const StrataApi = {
     fetchSnapshot: () => requestJson("/api/export"),
     fetchRbiReplay: () => requestJson("/api/rbi-replay"),
-    fetchFixture: () => requestJson("/api/fixture"),
+    fetchEvidence: (symbol) => requestJson("/api/evidence?" + new URLSearchParams({ symbol })),
+    fetchEvaluation: () => requestJson("/api/evaluation"),
     fetchLiveQuote: (symbol) => requestJson("/api/live-quote?" + new URLSearchParams({ symbol })),
     submitClaimReview: (payload) =>
       requestJson("/api/review", {

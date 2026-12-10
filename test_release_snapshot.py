@@ -58,3 +58,14 @@ class HostedReleaseTest(unittest.TestCase):
         d['portfolio']['cash_weight']=0.6
         with self.assertRaises(ValueError):
             read_snapshot(seal(d))
+
+
+    def test_reject_exposure_over_drawdown_limit_and_after_abstention(self):
+        d = export()
+        d['portfolio'].update(company_weight=.1, cash_weight=.9, underlying_60_session_drawdown=.16)
+        with self.assertRaises(ValueError):
+            read_snapshot(seal(d))
+        d['portfolio']['underlying_60_session_drawdown'] = .1
+        d['forecast']['decision_state'] = 'ABSTAIN_CASH'
+        with self.assertRaises(ValueError):
+            read_snapshot(seal(d))

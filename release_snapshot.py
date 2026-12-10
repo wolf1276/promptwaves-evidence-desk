@@ -4,7 +4,7 @@ from datetime import date
 from math import isfinite
 from urllib.parse import urlsplit
 
-from desk import digest
+from desk import DRAWDOWN_THRESHOLD, POSITION_CAP, SECTOR_CAP, digest
 
 
 def read_snapshot(raw):
@@ -31,6 +31,14 @@ def read_snapshot(raw):
     fraction(forecast["probability"])
     if abs(fraction(portfolio["company_weight"]) + fraction(portfolio["cash_weight"]) - 1) > 1e-6:
         raise ValueError("Paper allocations must sum to one")
+    cap = min(fraction(portfolio.get("position_cap", POSITION_CAP)),
+              fraction(portfolio.get("sector_cap", SECTOR_CAP)), POSITION_CAP, SECTOR_CAP)
+    if fraction(portfolio.get("underlying_60_session_drawdown", 0)) >= DRAWDOWN_THRESHOLD:
+        cap *= .5
+    if portfolio["company_weight"] > cap + 1e-6 or (
+        forecast.get("decision_state") == "ABSTAIN_CASH" and portfolio["company_weight"] != 0
+    ):
+        raise ValueError("Paper allocation breaks the frozen risk limits")
     selected = evaluation["test"][evaluation["selected_model"]]
     fraction(selected["accuracy"])
     fraction(selected["brier"])

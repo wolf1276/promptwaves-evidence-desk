@@ -9,3 +9,5 @@ exports/
 /public/
 .vercel/
 /node_modules/
+
+/graphify-out/
