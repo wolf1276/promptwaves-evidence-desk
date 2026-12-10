@@ -28,10 +28,10 @@ const baseline = () => active()?.forecast;
 const stamp = value => new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata",
 }).format(new Date(value)) + " IST";
-function deskURL(tab) {
+function deskURL(tab, selected = symbol) {
   const query = new URLSearchParams();
   if (tab !== "research") query.set("view", tab);
-  if (symbol !== (snapshot?.symbol || symbols[0])) query.set("symbol", symbol);
+  if (selected !== (snapshot?.symbol || symbols[0])) query.set("symbol", selected);
   return "/desk" + (query.size ? "?" + query : "");
 }
 function sourceButton(id, record, label = id) {
@@ -298,34 +298,39 @@ function research() {
   const method = node("details", null, "panel method");
   method.id = "methodology";
   method.append(node("summary", "Methodology and evaluation"));
-  if (current) {
-    const ev = current.evaluation;
-    method.append(node("p", `Snapshot holdout · ${ev.test_from} to ${ev.test_through_label_date} (last label date). ${ev.price_field}.`),
+  if (snapshot) {
+    const ev = snapshot.evaluation;
+    method.append(node("p", `Frozen ${snapshot.symbol} snapshot holdout · ${ev.test_from} to ${ev.test_through_label_date} (last label date). ${ev.price_field}.`),
       scores("Snapshot evaluation", ev.test), sourceButton("Snapshot score", {
-        symbol, published: ev.test_through_label_date, publisher: "Strata research", locator: "evaluation.test",
+        symbol: snapshot.symbol, published: ev.test_through_label_date, publisher: "Strata research", locator: "evaluation.test",
         url: "/api/export",
         row: JSON.stringify(ev.test[ev.selected_model]),
       }, "Open frozen evaluation row"));
-    const diagnostic = node("div");
-    const report = node("a", "Published evaluation and protocol");
-    report.href = "https://github.com/wolf1276/promptwaves-evidence-desk/blob/main/PIT_EVALUATION.md";
-    method.append(diagnostic, report);
-    method.addEventListener("toggle", async () => {
-      if (!method.open || diagnostic.hasChildNodes()) return;
-      diagnostic.append(node("p", "Loading point-in-time evaluation…"));
-      try {
-        const outer = await api.fetchEvaluation();
-        const metrics = {
-          "Neutral baseline": outer.overall_metrics.current_strata_coin_flip,
-          "Logistic candidate": outer.overall_metrics.selected_candidate,
-        };
-        diagnostic.replaceChildren(node("p", `Point-in-time outer window · ${outer.outer_date_range.join(" to ")} · ${outer.unique_forecast_dates} forecast dates. The candidate failed all four promotion gates. The training-window selection overlaps this evaluation.`),
-          scores("Point-in-time evaluation", metrics, {
-            "Neutral baseline": 0, "Logistic candidate": outer.selective_abstention_separate.find(row => row.tau === .02)?.coverage,
-          }));
-      } catch (error) { diagnostic.replaceChildren(node("p", "Evaluation unavailable · " + error.message)); }
-    });
-  } else method.append(node("p", "No model evaluation for this ticker."));
+  } else method.append(node("p", snapshotError || "Frozen snapshot unavailable."));
+  const diagnostic = node("div");
+  const report = node("a", "Published evaluation and protocol");
+  report.href = "https://github.com/wolf1276/promptwaves-evidence-desk/blob/main/PIT_EVALUATION.md";
+  method.append(diagnostic, report);
+  let evaluationRequested = false;
+  method.addEventListener("toggle", async () => {
+    if (!method.open || evaluationRequested) return;
+    evaluationRequested = true;
+    diagnostic.replaceChildren(node("p", "Loading point-in-time evaluation…"));
+    try {
+      const outer = await api.fetchEvaluation();
+      const metrics = {
+        "Neutral baseline": outer.overall_metrics.current_strata_coin_flip,
+        "Logistic candidate": outer.overall_metrics.selected_candidate,
+      };
+      diagnostic.replaceChildren(node("p", `Point-in-time outer window · ${outer.outer_date_range.join(" to ")} · ${outer.unique_forecast_dates} forecast dates. The candidate failed all four promotion gates. The training-window selection overlaps this evaluation.`),
+        scores("Point-in-time evaluation", metrics, {
+          "Neutral baseline": 0, "Logistic candidate": outer.selective_abstention_separate.find(row => row.tau === .02)?.coverage,
+        }));
+    } catch (error) {
+      diagnostic.replaceChildren(node("p", "Evaluation unavailable · Close and reopen Methodology to retry."));
+      evaluationRequested = false;
+    }
+  });
   el("main").append(method);
   el("chart-range").value = chartRange;
   el("chart-range").onchange = event => { chartRange = Number(event.target.value); chart(); };
@@ -505,14 +510,14 @@ async function loadMarket() {
 el("symbol").value = symbol;
 window.addEventListener("pageshow", () => setTimeout(() => { el("symbol").value = symbol; }, 0));
 el("symbol").addEventListener("change", event => {
-  symbol = ticker(event.target.value);
-  location.assign(deskURL(view));
+  location.assign(deskURL(view, ticker(event.target.value)));
 });
 for (const link of document.querySelectorAll("[data-view]")) {
   link.href = deskURL(link.dataset.view);
   if (link.dataset.view === view) link.setAttribute("aria-current", "page");
 }
 for (const link of document.querySelectorAll("[data-icon]")) link.prepend(icon(link.dataset.icon));
+el("method-link").href = deskURL("research") + "#methodology";
 el("method-link").onclick = event => {
   if (view === "research" && el("methodology")) {
     event.preventDefault();
@@ -550,8 +555,8 @@ async function init() {
   const replayRequest = active() && view !== "research" ? api.fetchRbiReplay().then(data => { replay = data; }).catch(() => {}) : null;
   await Promise.all([evidenceRequest, replayRequest]);
   await ({ research, judge, portfolio })[view]();
+  if (location.hash === "#methodology") openMethodology();
   await marketRequest;
   renderMarket();
-  if (location.hash === "#methodology") openMethodology();
 }
 init();

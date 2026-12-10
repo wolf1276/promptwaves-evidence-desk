@@ -80,6 +80,12 @@ try {
     }
   }
   await freshMarket("INFY.NS");
+  await page.goBack();
+  await freshMarket("HDFCBANK.NS");
+  assert.equal(await ticker.inputValue(), "HDFCBANK.NS");
+  await page.goForward();
+  await freshMarket("INFY.NS");
+  assert.equal(await ticker.inputValue(), "INFY.NS");
   await capture("research-desktop");
   const canvas = page.locator("canvas");
   await canvas.focus();
@@ -93,6 +99,8 @@ try {
   await page.keyboard.press("Escape");
   await page.getByLabel("Date range").selectOption("20");
   await wait("20 common sessions");
+  await page.getByLabel("Date range").selectOption("120");
+  await wait("120 common sessions");
   await nav("Methodology");
   await wait("0.250411");
   assert.equal(await page.locator("#methodology").evaluate(details => details.open), true);
@@ -234,6 +242,35 @@ try {
   await nav("Portfolio");
   await wait("No open paper positions.");
   await wait("Latest admitted review");
+  await page.goto(base + "/desk?view=judge&symbol=TCS.NS");
+  await nav("Methodology");
+  await page.waitForURL("**/desk?symbol=TCS.NS#methodology");
+  await wait("Frozen INFY.NS snapshot holdout");
+  await wait("0.250411");
+  assert.equal(await ticker.inputValue(), "TCS.NS");
+  await wait("No validated forecast for this ticker.");
+
+  let resumeMarket;
+  const marketPending = new Promise(resolve => { resumeMarket = resolve; });
+  await page.route("**/api/live-quote?*", async route => {
+    await marketPending;
+    await route.abort();
+  });
+  await page.route("**/api/evaluation", route => route.fulfill({ status: 503, json: { error: "Unavailable" } }), { times: 1 });
+  await page.goto(base + "/desk?symbol=RELIANCE.NS#methodology");
+  const method = page.locator("#methodology");
+  try {
+    await wait("Close and reopen Methodology to retry.");
+    assert.equal(await method.evaluate(details => details.open), true);
+    const summary = method.locator("summary");
+    await summary.click();
+    await summary.click();
+    await wait("0.250411");
+  } finally {
+    resumeMarket();
+  }
+  await wait("Quote unavailable");
+  assert.equal(await method.evaluate(details => details.open), true);
   assert.deepEqual(errors, []);
   console.log("PASS: market quotes and aligned closes, no-forecast ticker, keyboard citations, new issuer rerun, unsupported and injected claims, contradiction, immutable baseline and exposure, paper stress and export, failure states, and four mobile layouts.");
 } finally {
