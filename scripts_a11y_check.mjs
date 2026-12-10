@@ -1,142 +1,151 @@
-/* 50-check Playwright accessibility, keyboard, and mobile audit for Strata. */
+/* Judge workflow and accessibility checks against the built local preview. */
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "/home/ahir/Projects/soleil2/node_modules/playwright");
-
-const baseUrl = process.argv[2];
-if (!baseUrl) {
-  console.error("Usage: node scripts_a11y_check.mjs <baseUrl>");
-  process.exit(1);
-}
-
-const results = [];
-const check = (label, ok) => results.push({ case: label, ok: Boolean(ok) });
-
-const browser = await chromium.launch({ headless: true });
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
+const base = process.argv[2] || "http://127.0.0.1:8017";
+const screenshots = process.argv[3] || "exports/ui-screenshots";
+await mkdir(screenshots, { recursive: true });
+const browser = await chromium.launch();
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  const consoleErrors = [];
-  const pageErrors = [];
-  page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
-  });
-  page.on("pageerror", (err) => pageErrors.push(err.message));
-
-  // --- Landing page (/) desktop ---
-  await page.goto(baseUrl + "/", { waitUntil: "networkidle" });
-  check("Landing: lang=en set", (await page.locator("html").getAttribute("lang")) === "en");
-  check("Landing: non-empty title", (await page.title()).trim().length > 0);
-  check("Landing: viewport meta allows zoom", !(await page.locator('meta[name="viewport"]').getAttribute("content") || "").includes("user-scalable=no"));
-  check("Landing: skip link present", (await page.locator("a.skip-link").count()) === 1);
-  check("Landing: skip link targets #main", (await page.locator("a.skip-link").getAttribute("href")) === "#main");
-  check("Landing: main landmark present", (await page.locator("main#main").count()) === 1);
-  check("Landing: nav landmark with aria-label", Boolean(await page.locator("nav[aria-label]").count()));
-  check("Landing: header landmark present", (await page.locator("header").count()) === 1);
-  check("Landing: footer landmark present", (await page.locator("footer").count()) === 1);
-  check("Landing: single h1", (await page.locator("h1").count()) === 1);
-  check("Landing: decorative svg aria-hidden", (await page.locator(".evidence-trace").getAttribute("aria-hidden")) === "true");
-  check("Landing: CTA links to /desk", (await page.locator('a[href="/desk"]').count()) >= 2);
-  check("Landing: zero horizontal overflow at 1440px", await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-  check("Landing: FAQ details keyboard toggleable", await page.evaluate(() => {
-    const d = document.querySelector(".faq-list details");
-    if (!d) return false;
-    d.open = true;
-    return d.open;
-  }));
-
-  // --- Research desk (/desk) desktop ---
-  await page.goto(baseUrl + "/desk", { waitUntil: "networkidle" });
-  await page.waitForFunction(() => document.getElementById("prob")?.textContent !== "…", { timeout: 5000 });
-  check("Desk: lang=en set", (await page.locator("html").getAttribute("lang")) === "en");
-  check("Desk: non-empty title", (await page.title()).trim().length > 0);
-  check("Desk: viewport meta present", Boolean(await page.locator('meta[name="viewport"]').count()));
-  check("Desk: skip link present", (await page.locator("a.skip-link").count()) === 1);
-  check("Desk: skip link targets #main-content", (await page.locator("a.skip-link").getAttribute("href")) === "#main-content");
-  check("Desk: main landmark present", (await page.locator("main#main-content").count()) === 1);
-  check("Desk: nav landmark with aria-label", Boolean(await page.locator("nav[aria-label]").count()));
-  check("Desk: header landmark present", (await page.locator("header").count()) === 1);
-  check("Desk: footer landmark present", (await page.locator("footer").count()) === 1);
-  check("Desk: single h1", (await page.locator("h1").count()) === 1);
-  check("Desk: dated research question rendered", (await page.locator("#research-question").textContent() || "").includes("NSE"));
-  check("Desk: uncertainty/abstention badge rendered", (await page.locator("#uncertainty-badge").textContent() || "").includes("ABSTAIN"));
-  check("Desk: load-error has role=alert", (await page.locator("#load-error").getAttribute("role")) === "alert");
-  check("Desk: result live region role=status", (await page.locator("#result").getAttribute("role")) === "status");
-  check("Desk: result live region aria-live=polite", (await page.locator("#result").getAttribute("aria-live")) === "polite");
-  check("Desk: textarea has explicit label", (await page.locator('label[for="text"]').count()) === 1);
-  check("Desk: source input has explicit label", (await page.locator('label[for="src"]').count()) === 1);
-  check("Desk: all visible buttons have accessible names", await page.evaluate(() => {
-    const btns = [...document.querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent !== null);
-    return btns.length >= 4 && btns.every((b) => (b.textContent || b.getAttribute("aria-label") || "").trim().length > 0);
-  }));
-  check("Desk: all visible buttons meet 44px min-height", await page.evaluate(() => {
-    const btns = [...document.querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent !== null);
-    return btns.every((b) => b.getBoundingClientRect().height >= 44);
-  }));
-  check("Desk: benchmark table has th scope=col", (await page.locator("table th[scope='col']").count()) === 6);
-  check("Desk: benchmark table populated", (await page.locator("#benchmark-body tr").count()) >= 5);
-  check("Desk: debate perspectives rendered (>=3)", (await page.locator("#debate details").count()) >= 3);
-
-  // Interactive judge flows on /desk
-  await page.click("#demo-valid");
-  await page.waitForFunction(() => (document.getElementById("result")?.textContent || "").includes("Matched issuer evidence"), { timeout: 5000 });
-  check("Desk: valid primary-source claim endorsed", (await page.locator("#result").textContent() || "").includes("Matched issuer evidence"));
-
-  await page.click("#demo-tampered");
-  await page.waitForFunction(() => (document.getElementById("result")?.textContent || "").includes("Unverified"), { timeout: 5000 });
-  check("Desk: altered claim refused as Unverified", (await page.locator("#result").textContent() || "").includes("Unverified"));
-
-  await page.click("#rbi");
-  await page.waitForFunction(() => (document.getElementById("result")?.textContent || "").includes("Verified historical RBI replay"), { timeout: 5000 });
-  check("Desk: RBI replay verified with stress table", (await page.locator("#result").textContent() || "").includes("Illustrative stress only"));
-
-  // Keyboard navigation
-  await page.keyboard.press("Tab");
-  check("Desk: keyboard Tab moves focus to interactive element", await page.evaluate(() => document.activeElement && document.activeElement !== document.body));
-
-  // Contrast check (body text & primary button >= 4.5:1)
-  const contrastOk = await page.evaluate(() => {
-    const parseRgb = (s) => (s.match(/\d+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-    const lum = ([r, g, b]) => {
-      const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-    };
-    const ratio = (c1, c2) => {
-      const l1 = lum(parseRgb(c1)), l2 = lum(parseRgb(c2));
-      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    };
-    const bodyStyle = getComputedStyle(document.body);
-    const h1Style = getComputedStyle(document.querySelector("h1"));
-    const pStyle = getComputedStyle(document.querySelector("#research-question"));
-    const btnStyle = getComputedStyle(document.querySelector('button[type="submit"]'));
-    return {
-      h1: ratio(h1Style.color, bodyStyle.backgroundColor) >= 4.5,
-      p: ratio(pStyle.color, bodyStyle.backgroundColor) >= 4.5,
-      btn: ratio(btnStyle.color, btnStyle.backgroundColor) >= 4.5,
-    };
-  });
-  check("Desk: h1 contrast >= 4.5:1", contrastOk.h1);
-  check("Desk: body copy contrast >= 4.5:1", contrastOk.p);
-  check("Desk: primary button contrast >= 4.5:1", contrastOk.btn);
-  check("Desk: zero horizontal overflow at 1440px", await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-
-  // --- Mobile (390x844) checks ---
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const status = page.locator("#status");
+  const baseline = await (await page.request.get(base + "/api/export")).json();
+  const wait = text => page.getByText(text, { exact: false }).first().waitFor();
+  const result = page.locator("#result");
+  const capture = name => page.screenshot({ path: screenshots + "/" + name + ".png", fullPage: true, style: ".work-content footer{position:static}" });
+  await page.goto(base);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await capture("landing-desktop");
+  const start = Date.now();
+  await page.getByRole("link", { name: "Open the research desk", exact: true }).first().click();
+  await wait("Historical daily close");
+  const ticker = page.getByRole("textbox", { name: "NSE ticker" }).or(page.getByRole("combobox", { name: "NSE ticker" }));
+  await ticker.fill("TCS.NS");
+  await ticker.press("Tab");
+  await wait("No validated forecast for this ticker.");
+  assert.equal(await page.locator("canvas").count(), 1);
+  assert.match(await page.locator("#provider").innerText(), /Yahoo Finance/);
+  assert.match(await page.locator("#observation").innerText(), /2026-12-09.*IST/);
+  await page.goBack();
+  await wait("Historical daily close");
+  await page.waitForFunction(symbol => document.getElementById("symbol").value === symbol, baseline.symbol);
+  await capture("research-desktop");
+  await page.locator("canvas").focus();
+  const tip = page.locator(".chart-tooltip");
+  await tip.waitFor();
+  const latest = await tip.innerText();
+  await page.keyboard.press("ArrowLeft");
+  assert.notEqual(await tip.innerText(), latest);
+  await page.getByLabel("Date range").selectOption("20");
+  await wait("20 common sessions");
+  await page.getByRole("link", { name: "Methodology", exact: true }).click();
+  assert.equal(await page.locator("#methodology").evaluate(details => details.open), true);
+  await page.getByRole("button", { name: "Run research" }).click();
+  await wait("Historical daily close");
+  const citation = page.getByRole("button", { name: /INFY-Q2-REVENUE/ }).first();
+  await citation.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("dialog").waitFor();
+  assert.match(await page.getByRole("dialog").innerText(), /Original passage.*\n.*5,145/s);
+  assert.match(await page.getByRole("link", { name: "Open original source" }).getAttribute("href"), /^https:\/\/www\.infosys\.com/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.equal(await citation.evaluate(button => button === document.activeElement), true);
+  await page.getByRole("link", { name: "Judge Mode", exact: true }).click();
+  const claim = page.getByLabel("Headline or passage");
+  await claim.fill("   ");
+  await page.getByRole("button", { name: "Review & rerun" }).click();
+  await result.getByText(/non-empty/).waitFor();
+  await claim.fill("Infosys says profit will double next quarter <b>unverified</b>");
+  await page.getByRole("button", { name: "Review & rerun" }).click();
+  await result.getByText("Unverified · Excluded").waitFor();
+  assert.match(await result.innerText(), /Forecast · 50% → 50%.*Paper exposure · 0% → 0%/s);
+  assert.match(await result.innerText(), /Frozen baseline unchanged/);
+  assert.deepEqual(await (await page.request.get(base + "/api/export")).json(), baseline);
+  await capture("judge-desktop");
+  await page.getByRole("link", { name: "Portfolio", exact: true }).click();
+  await wait("No positions met the promotion gate");
+  await wait("At hypothetical 10% exposure");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download forecast + portfolio JSON" }).click(),
+  ]);
+  const exportData = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.deepEqual(exportData.baseline, baseline);
+  assert.equal(exportData.symbol, baseline.symbol);
+  assert.equal(exportData.scenario.source_id, "RBI-MPC-2026-12-04");
+  assert.equal(exportData.scenario.scenarios.length, 3);
+  console.log("Judge flow including ticker switch, citation, pasted claim and export:", Math.round((Date.now() - start) / 1000), "seconds (automated)");
+  await capture("portfolio-desktop");
+  await page.goto(base + "/desk?view=judge");
+  await page.getByRole("button", { name: "Try a cited filing" }).click();
+  await result.getByText("Matched issuer evidence").waitFor();
+  await page.getByRole("button", { name: "Try an altered claim" }).click();
+  await result.getByText("Unverified · Excluded").waitFor();
+  await page.getByRole("button", { name: "Replay cited rate decision" }).click();
+  await result.getByText("Verified historical RBI replay").waitFor();
+  assert.match(await result.innerText(), /Illustrative stress only/);
+  assert.equal((await page.request.post(base + "/api/review", { data: { text: "" } })).status(), 400);
+  assert.equal((await page.request.post(base + "/api/review", { data: { text: "claim", source_id: [] } })).status(), 400);
+  assert.equal((await page.request.get(base + "/api/index?__route=live-quote&symbol=INVALID.NS")).status(), 404);
+  await page.goto(base + "/desk?symbol=INVALID.NS");
+  await wait("Unsupported ticker");
+  await page.goto(base + "/desk?symbol=HDFCBANK.NS");
+  await wait("No evidence available");
+  await page.route("**/api/live-quote?*", route => route.abort());
+  await page.goto(base + "/desk");
+  await wait("Quote unavailable");
+  await wait("Chart data unavailable");
+  await page.unroute("**/api/live-quote?*");
+  await page.route("**/api/export", route => route.fulfill({ status: 503, json: { error: "Research snapshot not configured." } }));
+  await page.goto(base + "/desk");
+  await wait("Research snapshot not configured.");
+  await page.unroute("**/api/export");
+  for (const [name, overrides] of [
+    ["Delayed", { market_hours_open: true, is_delayed: true }],
+    ["Market closed", { market_hours_open: false, is_delayed: true }],
+    ["Cached", { cached: true }],
+  ]) {
+    await page.route("**/api/live-quote?*", route => route.fulfill({ json: {
+      source: "Browser test fixture", delay_status: name, symbol: "INFY.NS",
+      symbol_quote: { symbol: "INFY.NS", last_price: 100, quote_timestamp_ist: "2026-12-09T14:55:00+05:30" },
+      ...overrides,
+    } }));
+    await page.goto(base + "/desk");
+    await wait("₹100.00");
+    assert.equal(await status.innerText(), name);
+    assert.match(await page.locator("#observation").innerText(), /9 Dec 2026.*IST/);
+    await page.unroute("**/api/live-quote?*");
+  }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(baseUrl + "/", { waitUntil: "networkidle" });
-  check("Landing mobile 390px: zero horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-  await page.goto(baseUrl + "/desk", { waitUntil: "networkidle" });
-  await page.waitForFunction(() => document.getElementById("prob")?.textContent !== "…", { timeout: 5000 });
-  check("Desk mobile 390px: zero horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-  check("Desk mobile 390px: primary button visible", await page.locator('button[type="submit"]').isVisible());
-
-  // Reduced motion media query
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  check("Desk: reduced-motion emulation renders cleanly", await page.locator("h1").isVisible());
-
-  check("Browser: zero console errors", consoleErrors.length === 0);
-  check("Browser: zero uncaught page errors", pageErrors.length === 0);
+  for (const [name, path, ready] of [
+    ["landing", "/", "Open the demo"],
+    ["research", "/desk", "Historical daily close"],
+    ["judge", "/desk?view=judge", "Try a cited filing"],
+    ["portfolio", "/desk?view=portfolio", "At hypothetical 10% exposure"],
+  ]) {
+    await page.goto(base + path);
+    await wait(ready);
+    if (name === "judge") {
+      await page.getByRole("button", { name: "Try an altered claim" }).click();
+      await result.getByText("Unverified · Excluded").waitFor();
+    }
+    assert.equal(await page.locator("h1").count(), 1, name);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name);
+    if (name !== "landing") assert.equal(await page.locator("nav a").count(), 4, name);
+    await capture(name + "-mobile");
+  }
+  await page.goto(base + "/desk");
+  await page.getByRole("button", { name: /INFY-Q2-REVENUE/ }).first().click();
+  const box = await page.getByRole("dialog").boundingBox();
+  assert.ok(box.y > 0 && Math.abs(box.y + box.height - 844) < 3);
+  await page.screenshot({ path: screenshots + "/evidence-mobile.png" });
+  assert.deepEqual(errors, []);
+  console.log("PASS: navigation, citation keyboard focus, review presets, rejected baseline, invalid input, export, quote states, four mobile layouts.");
 } finally {
   await browser.close();
 }
-
-process.stdout.write(JSON.stringify(results));

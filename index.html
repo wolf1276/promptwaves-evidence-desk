@@ -1,100 +1,65 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Strata · PromptWars Research Desk</title>
-  <link rel="stylesheet" href="/desk.css">
-  <script src="/desk-api.js" defer></script>
-  <script src="/desk-model.js" defer></script>
-  <script src="/desk.js" defer></script>
-</head>
-<body>
-  <a class="skip-link" href="#main-content">Skip to research desk</a>
-  <main id="main-content">
-    <nav class="desk-nav" aria-label="Research desk">
-      <a href="/">Strata / Overview</a>
-      <a href="/api/export" download="strata-research.json">Export JSON</a>
-    </nav>
-
-    <header>
-      <div class="eyebrow">PROMPTWARS / RESEARCH TERMINAL</div>
-      <div class="badge" id="data-mode">LOADING</div>
-      <h1>Strata<span>.</span></h1>
-      <p id="research-question">A forecast should survive a bad headline.</p>
-    </header>
-
-    <p id="load-error" role="alert" hidden></p>
-
-    <section class="grid" aria-label="Current research">
-      <article>
-        <div class="eyebrow">01 / FROZEN FORECAST &amp; UNCERTAINTY</div>
-        <h2 id="prob">…</h2>
-        <p id="target"></p>
-        <div class="badge" id="uncertainty-badge">CHECKING GATE</div>
-        <p><small id="uncertainty-note"></small></p>
-        <small id="model"></small>
-      </article>
-      <article>
-        <div class="eyebrow">02 / PAPER PORTFOLIO &amp; RISK CAPS</div>
-        <h2 id="weight">…</h2>
-        <p id="cash"></p>
-        <small id="risk"></small>
-      </article>
-    </section>
-
-    <article class="shock">
-      <div class="eyebrow">03 / PRIMARY-SOURCE VERIFIER &amp; MARKET SHOCK LAB</div>
-      <h2>What should change our mind?</h2>
-      <p id="shock-prompt">Replay a dated policy decision or review a claim against the desk’s primary-source records. The original forecast stays frozen.</p>
-      <form id="shock">
-        <label for="text">Feed item</label>
-        <textarea id="text" maxlength="4000" required placeholder="Paste a headline, release or excerpt…"></textarea>
-        <label for="src" id="src-label">Source ID (optional)</label>
-        <input id="src" maxlength="80" autocomplete="off" placeholder="Source ID">
-        <div class="actions">
-          <button type="submit">Review item</button>
-          <button type="button" id="demo-valid" hidden>Verify valid filing claim</button>
-          <button type="button" id="demo-tampered">Test altered claim (refused)</button>
-          <button type="button" id="fixture">Replay rate decision</button>
-          <button type="button" id="rbi" hidden>Replay cited RBI decision</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Strata · Evidence desk</title>
+    <link rel="stylesheet" href="/desk.css" />
+    <script src="/desk-api.js" defer></script>
+    <script src="/desk-model.js" defer></script>
+    <script src="/desk.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="workspace">
+      <aside class="sidebar">
+        <a class="logo" href="/"
+          ><span class="brand-mark" aria-hidden="true">▱</span
+          ><span>Strata<small>Research workspace</small></span></a
+        >
+        <div class="context">
+          <label for="symbol">Search</label>
+          <input
+            id="symbol"
+            autocomplete="off"
+            list="symbols"
+            value="INFY.NS"
+            aria-label="NSE ticker"
+          />
+          <datalist id="symbols"></datalist>
         </div>
-      </form>
-      <div id="result" role="status" aria-live="polite"></div>
-    </article>
-
-    <article>
-      <div class="eyebrow">04 / MULTI-VIEW EVIDENCE &amp; BENCHMARK</div>
-      <h2>Three views. One record.</h2>
-      <p id="mode"></p>
-      <div id="debate"></div>
-      <p id="judge"></p>
-      <details id="benchmark-details" hidden>
-        <summary>Walk-forward &amp; frozen 20% holdout model comparison</summary>
-        <p id="benchmark-note"></p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Model</th>
-                <th scope="col">Accuracy</th>
-                <th scope="col">Balanced Acc</th>
-                <th scope="col">Brier ↓</th>
-                <th scope="col">Coverage</th>
-                <th scope="col">Rows</th>
-              </tr>
-            </thead>
-            <tbody id="benchmark-body"></tbody>
-          </table>
+        <nav aria-label="Primary">
+          <a href="/desk" data-view="research" data-icon="research">Research</a>
+          <a href="/desk?view=judge" data-view="judge" data-icon="judge"
+            >Judge Mode</a
+          >
+          <a
+            href="/desk?view=portfolio"
+            data-view="portfolio"
+            data-icon="portfolio"
+            >Portfolio</a
+          >
+          <a href="/desk#methodology" id="method-link" data-icon="file"
+            >Methodology</a
+          >
+        </nav>
+        <div class="data-card">
+          <strong>Market data</strong
+          ><span id="status" class="tag" role="status">Loading</span>
+          <span id="provider">Source · Unavailable</span>
+          <span id="observation">Last market observation · Unavailable</span>
         </div>
-      </details>
-    </article>
-
-    <footer>
-      <p><a href="/">Back to overview</a></p>
-      <a href="/api/export" download="strata-research.json">Download forecast + portfolio</a>
-      <p id="disclaimer">Historical research &amp; paper simulation only. Not investment advice.</p>
-    </footer>
-  </main>
-</body>
+      </aside>
+      <div class="work-content">
+        <main id="main" tabindex="-1">
+          <p role="status">Loading research snapshot…</p>
+        </main>
+        <footer>Paper simulation · Education only</footer>
+      </div>
+    </div>
+    <dialog id="evidence" aria-labelledby="evidence-title">
+      <button id="close-evidence" autofocus>Close source ×</button>
+      <div id="evidence-content"></div>
+    </dialog>
+  </body>
 </html>

@@ -3,6 +3,8 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from market_view import quote_view
 from desk import baseline, review, FIXTURE_SHOCKS
 from filings import review_filing
 from shock_replay import available, replay
@@ -23,7 +25,8 @@ class App(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
     def do_GET(self):
-        if self.path == "/api/export":
+        parsed = urlsplit(self.path)
+        if parsed.path == "/api/export":
             return self.send(200,ACTIVE if ACTIVE is not None else baseline())
         if self.path == "/api/rbi-replay":
             options=available(ACTIVE['forecast']['as_of_date']) if ACTIVE else {}
@@ -33,6 +36,9 @@ class App(BaseHTTPRequestHandler):
             if ACTIVE is not None:
                 return self.send(404,{"error":"Synthetic replay is disabled in provider-price mode."})
             return self.send(200,{"source_id":"SIM-MACRO-01",**FIXTURE_SHOCKS["SIM-MACRO-01"]})
+        if parsed.path == "/api/live-quote":
+            symbol = parse_qs(parsed.query).get("symbol", [(ACTIVE or {}).get("symbol", "INFY.NS")])[0]
+            return self.send(*quote_view(symbol, ACTIVE))
         assets = {
             "/": ("landing.html", "text/html"),
             "/desk": ("index.html", "text/html"),
@@ -46,8 +52,8 @@ class App(BaseHTTPRequestHandler):
         }
         for font in ("poppins-300.woff2","poppins-400.woff2","poppins-500.woff2","geist-mono.woff2"):
             assets["/landing-fonts/"+font]=("landing-fonts/"+font,"font/woff2")
-        if self.path in assets:
-            path,typ=assets[self.path]
+        if parsed.path in assets:
+            path,typ=assets[parsed.path]
             return self.send(200,(HERE/path).read_bytes(),typ if typ.startswith("font/") else typ+"; charset=utf-8")
         self.send(404,{"error":"Not found"})
     def do_POST(self):
@@ -67,7 +73,10 @@ class App(BaseHTTPRequestHandler):
             return self.send(400,{"error":"Provide valid JSON containing non-empty text and an optional source ID."})
 
 if __name__=="__main__":
-    if os.environ.get("NSE_PRICE_FILE"):
+    if os.environ.get("STRATA_SNAPSHOT_FILE"):
+        from release_snapshot import read_snapshot
+        ACTIVE = read_snapshot(Path(os.environ["STRATA_SNAPSHOT_FILE"]).read_text())
+    elif os.environ.get("NSE_PRICE_FILE"):
         from market import snapshot
         ACTIVE=snapshot(os.environ["NSE_PRICE_FILE"],os.environ.get("NSE_SYMBOL"))
     host=os.environ.get("HOST","127.0.0.1")
