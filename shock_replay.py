@@ -36,3 +36,51 @@ def replay(snapshot,item):
             'source':{**event,'id':source_id},'forecast':snapshot['forecast'],'portfolio':snapshot['portfolio'],
             'before_sha256':h,'after_sha256':h,'analysis_sha256':digest({'baseline':h,'overlay':after}),
             'scenario':None,'macro_replay':after}
+
+
+def surprise(snapshot, item):
+    """Mechanical, user-parameterized hypothetical overlay; never a verified event."""
+    import math
+    from market import INDEX, SYMBOLS
+
+    if not isinstance(item, dict):
+        raise ValueError('Provide a scenario object.')
+    description = item.get('description')
+    target = item.get('target')
+    direction = item.get('direction')
+    magnitude = item.get('magnitude_pct')
+    horizon = item.get('horizon_sessions')
+    if not isinstance(description, str) or not 3 <= len(description.strip()) <= 1000:
+        raise ValueError('Describe the hypothetical shock in 3–1000 characters.')
+    if target not in (*SYMBOLS, INDEX):
+        raise ValueError('Select an affected supported ticker or Nifty benchmark.')
+    if direction not in ('up', 'down'):
+        raise ValueError('Explicit up or down direction is required; no direction is inferred.')
+    if type(magnitude) not in (int, float) or not math.isfinite(magnitude) or not 0 < magnitude <= 100:
+        raise ValueError('Explicit magnitude must be greater than 0 and at most 100 percent.')
+    if type(horizon) is not int or not 1 <= horizon <= 252:
+        raise ValueError('Explicit horizon must be 1–252 trading sessions.')
+    move = magnitude / 100 * (1 if direction == 'up' else -1)
+    stock_move = move if target == snapshot['symbol'] else 0
+    benchmark_move = move if target == INDEX else 0
+    weight = snapshot['portfolio']['company_weight']
+    assumptions = [
+        'User-specified cumulative price move over the stated horizon; not a prediction or verified event.',
+        'All other tickers, benchmark prices and cash returns are held flat; no causal spillover is inferred.',
+        'Paper impact = frozen company weight × assumed company return; costs and dividends excluded.',
+        'Frozen 20-session probability is not recalibrated for this scenario or horizon.',
+    ]
+    scenario = dict(kind='hypothetical_surprise_shock', hypothetical=True,
+                    description=description.strip(), target=target, direction=direction,
+                    magnitude_pct=magnitude, horizon_sessions=horizon, assumptions=assumptions,
+                    baseline=dict(company_return=0, benchmark_return=0, paper_return=0),
+                    scenario=dict(company_return=stock_move, benchmark_return=benchmark_move,
+                                  relative_return=stock_move-benchmark_move,
+                                  paper_return=round(weight*stock_move, 8)),
+                    decision='No change',
+                    reason='A hypothetical price assumption does not pass the frozen model promotion gate. Keep the validated paper allocation.',
+                    unchanged=['Frozen forecast', 'Source records', 'Paper portfolio state'],
+                    forecast=snapshot['forecast'], portfolio=snapshot['portfolio'],
+                    before_sha256=snapshot['snapshot_sha256'], after_sha256=snapshot['snapshot_sha256'])
+    scenario['analysis_sha256'] = digest(scenario)
+    return scenario

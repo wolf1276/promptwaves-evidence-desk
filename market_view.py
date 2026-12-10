@@ -100,7 +100,7 @@ def quote_view(symbol, snapshot):
 
     quote_key = ("quote", symbol)
     stock_key, index_key = ("daily", symbol), ("daily", INDEX)
-    jobs = [(quote_key, 35, fetch_live_market_quote, (symbol, None))]
+    jobs = [(quote_key, 35, fetch_live_market_quote, (symbol, INDEX))]
     if not data["history"]:
         jobs += [(key, 1800, daily_closes, (key[1],)) for key in (stock_key, index_key)]
     values = provider_jobs(jobs)
@@ -118,7 +118,7 @@ def quote_view(symbol, snapshot):
     stamp = datetime.fromisoformat(observation["symbol_quote"]["quote_timestamp_ist"])
     age = (now - stamp).total_seconds()
     regular_hours = now.weekday() < 5 and time(9, 15) <= now.time() < time(15, 30)
-    status = "Market closed" if not regular_hours else "Delayed" if age > 90 else "Provider quote"
+    status = "Stale" if age > 3 * 86400 else "Last close · market closed" if not regular_hours else "Delayed" if age > 90 else "Provider minute bar"
     return 200, {**data, **observation, "enabled": True, "reason": None, "quote_url": yahoo_url(symbol),
                  "cached": cached, "market_hours_open": regular_hours, "is_delayed": age > 90,
                  "delay_status": status}

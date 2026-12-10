@@ -8,7 +8,7 @@ from market_view import quote_view
 from market import SYMBOLS
 from judge import approved_sources, review_evidence
 from desk import baseline, review, FIXTURE_SHOCKS
-from shock_replay import available
+from shock_replay import available, surprise
 
 ACTIVE = None
 
@@ -66,7 +66,7 @@ class App(BaseHTTPRequestHandler):
             return self.send(200,(HERE/path).read_bytes(),typ+"; charset=utf-8" if typ.startswith("text/") else typ)
         self.send(404,{"error":"Not found"})
     def do_POST(self):
-        if self.path != "/api/review":
+        if self.path not in ("/api/review", "/api/shock"):
             return self.send(404,{"error":"Not found"})
         if self.headers.get_content_type() != "application/json":
             return self.send(415,{"error":"Expected JSON"})
@@ -75,11 +75,15 @@ class App(BaseHTTPRequestHandler):
             if not 0<n<=22000:
                 return self.send(413,{"error":"Body too large or empty"})
             item=json.loads(self.rfile.read(n))
+            if self.path == "/api/shock":
+                if ACTIVE is None:
+                    return self.send(503, {"error": "Validated baseline unavailable."})
+                return self.send(200, surprise(ACTIVE, item))
             if ACTIVE is not None:
                 return self.send(200,review_evidence(ACTIVE,item))
             return self.send(200,review(item))
-        except (ValueError, UnicodeError):
-            return self.send(400,{"error":"Provide valid JSON containing non-empty text and an optional source ID."})
+        except (ValueError, UnicodeError) as error:
+            return self.send(400,{"error":str(error)})
 
 if __name__=="__main__":
     if os.environ.get("STRATA_SNAPSHOT_FILE"):

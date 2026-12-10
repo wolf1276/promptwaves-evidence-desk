@@ -14,6 +14,7 @@ let symbol = ticker(params.get("symbol") || symbols[0]);
 let snapshot, snapshotError, market, replay, stressResult, chartRange = 60;
 let sources = {}, sourceError, sourceTrigger;
 const decisions = {};
+let surpriseResult;
 
 const pct = value => Number.isFinite(value) ? model.formatPercent(value === 0 ? 0 : value) : "Unavailable";
 const text = (id, value) => { if (el(id)) el(id).textContent = value; };
@@ -184,6 +185,10 @@ function renderMarket() {
   text("provider", "Source · " + (provider || "Unavailable"));
   if (el("quote")) {
     text("quote", usableQuote ? `₹${quote.last_price.toFixed(2)}` : history ? `₹${history[1].toFixed(2)}` : "—");
+    const benchmark = market?.benchmark_quote;
+    let benchmarkLine = el("benchmark-quote");
+    if (!benchmarkLine) { benchmarkLine = node("p", null, "meta"); benchmarkLine.id = "benchmark-quote"; el("quote").after(benchmarkLine); }
+    benchmarkLine.textContent = benchmark ? `Nifty 50 · ₹${benchmark.last_price.toFixed(2)} · ${stamp(benchmark.quote_timestamp_ist)}` : history ? `Nifty 50 · ₹${history[2].toFixed(2)} · ${history[0]} completed close` : "Nifty 50 quote unavailable";
     text("quote-reason", market ? !usableQuote && market.reason || "" : "Loading market data…");
     el("quote-reason").hidden = Boolean(usableQuote);
     const source = el("quote-source");
@@ -192,6 +197,8 @@ function renderMarket() {
       symbol, publisher: provider, published: observation, locator: "Close",
       row: `${symbol} | ${usableQuote ? quote.quote_timestamp_ist : history[0]} | ₹${usableQuote ? quote.last_price : history[1]}`,
       url: usableQuote ? market.quote_url : market.history_url,
+      benchmark_url: market.benchmark_url,
+      ...(benchmark ? {row: `${symbol} | ${quote.quote_timestamp_ist} | ₹${quote.last_price}\n^NSEI | ${benchmark.quote_timestamp_ist} | ₹${benchmark.last_price}`} : {}),
     });
   }
   chart();
@@ -361,7 +368,7 @@ function drawReview(data) {
   if (data.macro_replay) loadScenarios(result, data);
   if (data.analysis) {
     const analysis = data.analysis;
-    result.append(node("h3", analysis.mode), node("p", analysis.added_source ? "New source admitted to this review." : "Source already in the frozen research record."), node("p", analysis.judgment));
+    result.append(node("h3", analysis.mode), node("p", analysis.added_source ? "New source admitted to this review." : "Source already in the frozen research record."), node("h3", "Judge"), node("p", analysis.judgment));
     const perspectives = node("details");
     perspectives.append(node("summary", "Bull, Bear and Risk interpretations"));
     for (const role of analysis.roles) {
@@ -379,6 +386,56 @@ function drawReview(data) {
     }
     result.append(perspectives);
   }
+}
+function surprisePanel() {
+  const section = panel("Surprise Market Shock");
+  section.innerHTML += `<p class="meta">Hypothetical input, separate from provider observations and verified evidence. No causal numbers are inferred.</p>
+    <form id="shock-form"><label for="shock-description">New hypothetical scenario</label>
+    <textarea id="shock-description" required minlength="3" maxlength="1000" placeholder="Describe any novel shock…"></textarea>
+    <label for="shock-target">Affected ticker or benchmark</label><select id="shock-target">${[...symbols, "^NSEI"].map(value => `<option>${value}</option>`).join("")}</select>
+    <label for="shock-direction">Direction</label><select id="shock-direction"><option value="">Choose explicitly…</option><option value="down">Down</option><option value="up">Up</option></select>
+    <label for="shock-magnitude">Cumulative magnitude (%)</label><input id="shock-magnitude" type="number" min="0.01" max="100" step="any" required>
+    <label for="shock-horizon">Horizon (trading sessions)</label><input id="shock-horizon" type="number" min="1" max="252" step="1" required>
+    <button class="primary" id="shock-run">Run hypothetical shock</button></form>
+    <div id="shock-result" role="status" aria-live="polite"></div>`;
+  el("main").append(section);
+  el("shock-run").disabled = !active();
+  if (!active()) el("shock-result").textContent = "Select the frozen forecast ticker INFY.NS to stress its paper portfolio.";
+  drawSurprise();
+  el("shock-form").onsubmit = async event => {
+    event.preventDefault();
+    const button = el("shock-run");
+    button.disabled = true;
+    text("shock-result", "Running hypothetical assumptions…");
+    try {
+      surpriseResult = await api.submitShock({description: el("shock-description").value,
+        target: el("shock-target").value, direction: el("shock-direction").value,
+        magnitude_pct: Number(el("shock-magnitude").value), horizon_sessions: Number(el("shock-horizon").value)});
+      try { sessionStorage.setItem("strata-shock-" + active().snapshot_sha256, JSON.stringify(surpriseResult)); } catch (_) {}
+      drawSurprise();
+    } catch (error) { text("shock-result", "Scenario rejected · " + error.message); }
+    finally { button.disabled = false; }
+  };
+}
+function drawSurprise() {
+  const result = el("shock-result");
+  if (!result || !surpriseResult) return;
+  const data = surpriseResult;
+  result.replaceChildren(node("h3", "Hypothetical · " + data.description),
+    node("p", `${data.target} · ${data.direction} ${data.magnitude_pct}% over ${data.horizon_sessions} sessions`));
+  const table = node("table");
+  table.innerHTML = "<thead><tr><th>Assumed return</th><th>Baseline</th><th>Scenario</th></tr></thead>";
+  const body = node("tbody");
+  for (const [key, label] of [["company_return", "Company"], ["benchmark_return", "Nifty 50"], ["paper_return", "Paper portfolio"]]) {
+    const row = node("tr");
+    row.append(node("th", label), node("td", pct(data.baseline[key])), node("td", pct(data.scenario[key])));
+    body.append(row);
+  }
+  table.append(body);
+  result.append(table, node("p", `Stock minus benchmark: ${pct(data.scenario.relative_return)}. Changed only because of your explicit price assumption.`),
+    node("h3", "Paper decision · " + data.decision), node("p", data.reason),
+    node("p", "Unchanged: " + data.unchanged.join(", ") + "."));
+  for (const assumption of data.assumptions) result.append(node("p", assumption, "meta"));
 }
 function judge() {
   heading("Judge Mode", symbol + " · Check a headline or excerpt against dated issuer sources.");
@@ -407,6 +464,7 @@ function judge() {
     };
     el("presets").append(button);
   }
+  surprisePanel();
   el("review").onsubmit = async event => {
     event.preventDefault();
     const claim = el("claim").value;
@@ -493,7 +551,7 @@ function exportJSON() {
   }
   const artifact = { symbol, exported_at: new Date().toISOString(), baseline: active(),
     source_records: sources, market_observation: observation || null, evidence_reviews: decisions,
-    scenario: stressResult?.macro_replay || null };
+    scenario: stressResult?.macro_replay || null, surprise_market_shock: surpriseResult || null };
   const url = URL.createObjectURL(new Blob([JSON.stringify(artifact, null, 2)], { type: "application/json" }));
   const link = node("a");
   link.href = url;
@@ -548,6 +606,7 @@ async function init() {
     return;
   }
   try { Object.assign(decisions, JSON.parse(sessionStorage.getItem(reviewKey()))); } catch (_) {}
+  try { surpriseResult = JSON.parse(sessionStorage.getItem("strata-shock-" + active()?.snapshot_sha256)); } catch (_) {}
   const marketRequest = loadMarket();
   const evidenceRequest = api.fetchEvidence(symbol).then(data => {
     if (data.symbol === symbol) sources = data.sources;

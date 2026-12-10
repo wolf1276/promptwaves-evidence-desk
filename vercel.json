@@ -10,6 +10,7 @@
     { "source": "/api/live-quote", "destination": "/api/index?__route=live-quote" },
     { "source": "/api/evidence", "destination": "/api/index?__route=evidence" },
     { "source": "/api/evaluation", "destination": "/api/index?__route=evaluation" },
+    { "source": "/api/shock", "destination": "/api/index?__route=shock" },
     { "source": "/api/review", "destination": "/api/index?__route=review" },
     { "source": "/api/rbi-replay", "destination": "/api/index?__route=rbi-replay" }
   ]

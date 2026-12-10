@@ -26,7 +26,7 @@ class handler(App):
         if parsed.path in ("/api/index", "/api/index.py", "/api"):
             route = parse_qs(parsed.query).get("__route", [""])[0]
             return {"export": "/api/export", "fixture": "/api/fixture",
-                    "evidence": "/api/evidence", "evaluation": "/api/evaluation", "review": "/api/review", "live-quote": "/api/live-quote", "rbi-replay": "/api/rbi-replay"}.get(route, "/not-found")
+                    "evidence": "/api/evidence", "evaluation": "/api/evaluation", "review": "/api/review", "shock": "/api/shock", "live-quote": "/api/live-quote", "rbi-replay": "/api/rbi-replay"}.get(route, "/not-found")
         return parsed.path
 
     def do_GET(self):

@@ -16,6 +16,9 @@
     fetchEvidence: (symbol) => requestJson("/api/evidence?" + new URLSearchParams({ symbol })),
     fetchEvaluation: () => requestJson("/api/evaluation"),
     fetchLiveQuote: (symbol) => requestJson("/api/live-quote?" + new URLSearchParams({ symbol })),
+    submitShock: (payload) => requestJson("/api/shock", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    }),
     submitClaimReview: (payload) =>
       requestJson("/api/review", {
         method: "POST",

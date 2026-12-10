@@ -49,3 +49,35 @@ class DisplayAdapterTests(unittest.TestCase):
         self.assertTrue(result["cached"])
         self.assertTrue(result["is_delayed"])
         self.assertEqual(result["symbol_quote"]["quote_timestamp_ist"], original)
+
+
+class FreshnessTests(unittest.TestCase):
+    def observation(self, stamp):
+        return {'source': 'Yahoo Finance', 'symbol_quote': {'symbol': 'INFY.NS', 'last_price': 123,
+                'quote_timestamp_ist': stamp}, 'benchmark_quote': None}
+
+    def test_fresh_delayed_closed_stale_and_cached_labels(self):
+        cases = [
+            ('2026-12-10T14:00:00+05:30', '2026-12-10T14:00:10+05:30', False, 'Provider minute bar'),
+            ('2026-12-10T13:00:00+05:30', '2026-12-10T14:00:10+05:30', False, 'Delayed'),
+            ('2026-12-10T15:29:00+05:30', '2026-12-10T18:00:00+05:30', False, 'Last close · market closed'),
+            ('2026-12-01T15:29:00+05:30', '2026-12-10T18:00:00+05:30', True, 'Stale'),
+        ]
+        for stamp, now, cached, expected in cases:
+            with self.subTest(expected=expected), patch.dict('os.environ', {'NSE_LIVE_DEMO': '1'}), \
+                 patch('market_view.provider_jobs', return_value={('quote', 'INFY.NS'): (self.observation(stamp), cached)}), \
+                 patch('market_view.datetime', wraps=datetime) as clock:
+                clock.now.return_value = datetime.fromisoformat(now)
+                status, result = quote_view('INFY.NS', None)
+                self.assertEqual(status, 200)
+                self.assertEqual(result['delay_status'], expected)
+                self.assertEqual(result['cached'], cached)
+                self.assertEqual(result['symbol_quote']['quote_timestamp_ist'], stamp)
+
+    def test_missing_history_and_provider_fail_are_explicit(self):
+        with patch.dict('os.environ', {'NSE_LIVE_DEMO': '1', 'STRATA_HISTORY_FILE': '/nonexistent'}), \
+             patch('market_view.provider_jobs', return_value={}):
+            _, result = quote_view('INFY.NS', None)
+            self.assertFalse(result['enabled'])
+            self.assertEqual(result['history'], [])
+            self.assertEqual(result['reason'], 'Quote provider unavailable.')
