@@ -26,3 +26,11 @@
 - Existing `audit_release.py` passed all its scripted cases (251, including parameter matrices; these are not 251 distinct unit tests). Existing keyboard/citation, four mobile layouts, ticker, injection, contradiction and failure-state browser checks passed. Evidence: `exports/release/full-audit.json`.
 - Direct public provider comparison: INFY 1229.9000244140625 and TCS 2674.800048828125, each at 2026-12-10T15:29:00+05:30, exactly matched Yahoo chart `timestamp` and `close` row. Evidence: `exports/release/provider-verification.json` plus raw provider responses. Benchmark comparison pending deployed fix.
 - New source references and frozen numeric forecast were not retuned. New scenario model is explicitly mechanical, not an LLM or causal model.
+
+## Production verification (1146c13)
+
+- Vercel deployment `dpl_CNYWk4xmkgfYyEeo42YaV52fdm7h`, `strata-i12vm32r0-clarion-fry.vercel.app`, READY; public alias `strata-promptwaves.vercel.app` confirmed by `vercel inspect`.
+- Fresh desktop/mobile acceptance suite passed on the public alias: `exports/release/browser-production.json` and screenshots.
+- Exact Yahoo timestamp/close comparisons passed for INFY, TCS and Nifty (`25722.44921875`) at 2026-12-10 15:29 IST. The current session is closed; observations correctly use last-close wording, not live.
+- Cap 0.6.3 capture test and MP4 export succeeded despite doctor reporting missing standalone exporter. Dedicated Xvfb display test produced genuine 1920×1080, 30 fps local Cap footage. No private apps or notifications exist on that display. No upload performed.
+- Demo-readability refinement: use the existing responsive two-column grid for surprise input and output so the original assumptions and baseline/scenario remain visible together on desktop.

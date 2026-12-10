@@ -390,14 +390,14 @@ function drawReview(data) {
 function surprisePanel() {
   const section = panel("Surprise Market Shock");
   section.innerHTML += `<p class="meta">Hypothetical input, separate from provider observations and verified evidence. No causal numbers are inferred.</p>
-    <form id="shock-form"><label for="shock-description">New hypothetical scenario</label>
+    <div class="grid"><form id="shock-form"><label for="shock-description">New hypothetical scenario</label>
     <textarea id="shock-description" required minlength="3" maxlength="1000" placeholder="Describe any novel shock…"></textarea>
     <label for="shock-target">Affected ticker or benchmark</label><select id="shock-target">${[...symbols, "^NSEI"].map(value => `<option>${value}</option>`).join("")}</select>
     <label for="shock-direction">Direction</label><select id="shock-direction"><option value="">Choose explicitly…</option><option value="down">Down</option><option value="up">Up</option></select>
     <label for="shock-magnitude">Cumulative magnitude (%)</label><input id="shock-magnitude" type="number" min="0.01" max="100" step="any" required>
     <label for="shock-horizon">Horizon (trading sessions)</label><input id="shock-horizon" type="number" min="1" max="252" step="1" required>
     <button class="primary" id="shock-run">Run hypothetical shock</button></form>
-    <div id="shock-result" role="status" aria-live="polite"></div>`;
+    <div id="shock-result" role="status" aria-live="polite"></div></div>`;
   el("main").append(section);
   el("shock-run").disabled = !active();
   if (!active()) el("shock-result").textContent = "Select the frozen forecast ticker INFY.NS to stress its paper portfolio.";
