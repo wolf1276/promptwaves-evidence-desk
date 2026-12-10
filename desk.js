@@ -82,8 +82,31 @@ function chart() {
   const slot = el("chart");
   if (!slot) return;
   const rows = (market?.history || []).slice(-chartRange);
-  if (rows.length < 2) {
-    slot.replaceChildren(node("div", market ? "Chart data unavailable" : "Loading market history…", "empty"));
+  const hasHistory = rows.length >= 2;
+  el("chart-range").hidden = !hasHistory;
+  el("chart-legend").hidden = !hasHistory;
+  if (!hasHistory) {
+    if (!market) {
+      slot.replaceChildren(node("div", "Loading market history…", "empty"));
+      return;
+    }
+    const records = active()?.evidence || {};
+    const periods = [["PRICE-10", "10-session source ↗"], ["PRICE-60", "60-session source ↗"]]
+      .filter(([id]) => records[id]?.excerpt);
+    const summary = node("div", null, "chart-summary");
+    summary.append(node("p", "Daily chart history isn’t available on this deployment.", "meta"));
+    if (periods.length) {
+      summary.append(node("p", "Published historical comparisons"));
+      for (const [id, label] of periods) {
+        const record = records[id];
+        const row = node("p", record.excerpt + (record.published ? " As of " + record.published + ". " : " "));
+        row.append(sourceButton(id, record, label));
+        summary.append(row);
+      }
+    } else {
+      summary.append(node("p", "No verified historical comparison for " + symbol + "."));
+    }
+    slot.replaceChildren(summary);
     return;
   }
   const canvas = node("canvas");
@@ -278,7 +301,7 @@ function research() {
   const grid = node("div", null, "grid dashboard-mid");
   grid.innerHTML = `<section class="panel chart-panel"><header class="card-head"><h2>Stock vs Nifty 50</h2>
     <select id="chart-range" aria-label="Date range"><option value="20">20 sessions</option><option value="60" selected>60 sessions</option><option value="120">120 sessions</option></select></header>
-    <p class="plot-legend"><span>Stock</span><span>Nifty 50</span><span>Start = 100</span></p><div id="chart"></div></section>`;
+    <p id="chart-legend" class="plot-legend"><span>Stock</span><span>Nifty 50</span><span>Start = 100</span></p><div id="chart"></div></section>`;
   const sources = panel("", "Recent evidence", "evidence-panel");
   const allRows = [...filings, ...evidence.filter(([, record]) => record.kind !== "issuer_filing")];
   if (!allRows.length) sources.append(node("p", "No evidence available for this ticker."));
