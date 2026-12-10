@@ -149,6 +149,10 @@ try {
   await page.goto(base + "/desk");
   await wait("Quote unavailable");
   await wait("Chart data unavailable");
+  assert.equal(await page.getByLabel("Date range").isVisible(), false);
+  await button("Open 10-session source").click();
+  assert.match(await dialog.innerText(), /Return difference/);
+  await page.keyboard.press("Escape");
   await page.unroute("**/api/live-quote?*");
   await page.route("**/api/export", route => route.fulfill({ status: 503, json: { error: "Research snapshot not configured." } }));
   await page.goto(base + "/desk");

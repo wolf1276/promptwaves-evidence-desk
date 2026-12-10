@@ -67,8 +67,27 @@ function chart() {
   const slot = el("chart");
   if (!slot) return;
   const rows = (market?.history || []).slice(-chartRange);
-  if (rows.length < 2) {
-    slot.replaceChildren(node("div", market ? "Chart data unavailable" : "Loading market history…", "empty"));
+  const hasHistory = rows.length >= 2;
+  el("chart-range").hidden = !hasHistory;
+  el("chart-legend").hidden = !hasHistory;
+  if (!hasHistory) {
+    slot.replaceChildren(node("p", market ? "Chart data unavailable" : "Loading market history…", "meta"));
+    const current = active();
+    if (!market || !current) return;
+    const ev = current.evaluation;
+    const figures = ev.symbols[symbol];
+    for (const sessions of [10, 60]) {
+      const value = figures?.[`relative_${sessions}_session_return`];
+      const record = current.evidence["PRICE-" + sessions];
+      if (!record || !Number.isFinite(value)) continue;
+      const line = node("p", `${sessions}-session stock minus index return · ${pct(value)} · ${record.published} close`);
+      line.append(sourceButton(`Frozen ${sessions}-session relative return`, {
+        symbol, publisher: ev.provider, published: record.published, locator: "Frozen snapshot evaluation",
+        row: `${record.published} | ${symbol} | ${sessions} sessions | Return difference ${value}`,
+        url: "/api/export", benchmark_url: record.benchmark_url,
+      }, `Open ${sessions}-session source`));
+      slot.append(line);
+    }
     return;
   }
   const canvas = node("canvas");
@@ -243,7 +262,7 @@ function research() {
     <p class="market-price" id="quote">—</p><p id="quote-reason" class="meta">Loading quote…</p>
     <button id="quote-source" class="source-button" hidden>Open quote source</button></div>
     <select id="chart-range" aria-label="Date range"><option value="20">20 sessions</option><option value="60" selected>60 sessions</option><option value="120">120 sessions</option></select></header>
-    <p class="plot-legend"><span>Stock</span><span>Nifty 50</span><span>Start = 100</span></p><div id="chart"></div></section>`;
+    <p id="chart-legend" class="plot-legend"><span>Stock</span><span>Nifty 50</span><span>Start = 100</span></p><div id="chart"></div></section>`;
   const verdict = panel("Desk verdict", "verdict");
   const snapshotSource = forecast ? {
     symbol, publisher: "Strata research", published: forecast.as_of_date, url: "/api/export",
