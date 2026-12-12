@@ -119,7 +119,7 @@ STRATA_HISTORY_FILE=data/nse-prices-baseline4.json .venv/bin/python audit_releas
 | `release_snapshot.py`, `api/index.py`, `app.py` | Integrity-checked snapshot validation, fail-closed HTTP 503 Vercel adapter, local server |
 | `audit_release.py`, `test_*.py` | Release checks across six rubric categories, including the Chromium workflow |
 
-Layout adapted from [Orbit Prediction](https://github.com/wolf1276/orbit-prediction). Font licenses are in [`landing-fonts/`](landing-fonts/).
+Font licenses are in [`landing-fonts/`](landing-fonts/).
 
 ## Release evidence and demo
 
